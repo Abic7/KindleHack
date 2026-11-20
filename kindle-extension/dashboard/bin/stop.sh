@@ -1,0 +1,13 @@
+#!/bin/sh
+DIR=/mnt/us/extensions/dashboard
+LOG=$DIR/dashboard.log
+if [ -f /tmp/dashboard.pid ]; then kill "$(cat /tmp/dashboard.pid)" 2>/dev/null; rm -f /tmp/dashboard.pid; fi
+lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
+echo "=== stopped $(date) ===" >> "$LOG"
+eips -c
+if [ -f /tmp/dashboard.framework_stopped ]; then
+  rm -f /tmp/dashboard.framework_stopped
+  eips 1 38 "Restarting Kindle screen, please wait..."
+  /etc/init.d/framework start >> "$LOG" 2>&1
+fi
+if [ -f /tmp/dashboard.keypid ]; then K=$(cat /tmp/dashboard.keypid); rm -f /tmp/dashboard.keypid; kill "$K" 2>/dev/null; fi

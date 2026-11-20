@@ -1,0 +1,9 @@
+# Kindle and Termux shell scripts must keep Unix line endings
+*.sh text eol=lf
+*.txt text eol=lf
+*.json text eol=lf
+*.xml text eol=lf
+*.bat text eol=crlf
+*.ttf binary
+*.png binary
+*.jpg binary

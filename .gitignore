@@ -1,0 +1,20 @@
+# Secrets / per-install settings: never commit these
+renderer/config.json
+config.json
+**/server.txt
+*.ics
+*.ics.*
+*.bak
+
+# Generated at runtime
+renderer/dash.png
+renderer/dash.png.tmp.png
+*.log
+*.pid
+
+# Python / OS noise
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

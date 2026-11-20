@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KindleHack: behind the build | CogniFlow</title>
+  <meta name="description" content="How an old Kindle 4 became an always-on e-ink home dashboard showing calendar and weather, step by step." />
+  <meta name="theme-color" content="#06070F" />
+  <link rel="canonical" href="https://kindlehack.cogniflow.com.au/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="CogniFlow Technologies" />
+  <meta property="og:url" content="https://kindlehack.cogniflow.com.au/" />
+  <meta property="og:title" content="KindleHack: behind the build | CogniFlow" />
+  <meta property="og:description" content="How an old Kindle 4 became an always-on e-ink home dashboard showing calendar and weather, step by step." />
+  <meta property="og:image" content="https://kindlehack.cogniflow.com.au/img/dashboard-preview.png" />
+  <meta property="og:image:width" content="600" />
+  <meta property="og:image:height" content="800" />
+  <meta property="og:image:alt" content="The KindleHack e-ink dashboard showing calendar and weather" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="KindleHack: behind the build | CogniFlow" />
+  <meta name="twitter:description" content="How an old Kindle 4 became an always-on e-ink home dashboard showing calendar and weather, step by step." />
+  <meta name="twitter:image" content="https://kindlehack.cogniflow.com.au/img/dashboard-preview.png" />
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="wordmark" href="https://cogniflow.com.au" aria-label="CogniFlow home">
+        <img src="/CogniFlow_logo.svg" alt="" width="30" height="30" />
+        <span class="wordmark-text">COGNI<span class="grad">FLOW</span></span>
+      </a>
+      <nav class="header-links" aria-label="Site">
+        <a class="hl" href="https://cogniflow.com.au/portfolio">Portfolio</a>
+        <a class="btn btn-sm" href="https://github.com/Abic7/KindleHack" target="_blank" rel="noopener noreferrer">
+          <svg class="gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          GitHub
+        </a>
+      </nav>
+    </div>
+  </header>
+  <div id="app">
+<main id="main" tabindex="-1">
+  <section class="hero" aria-labelledby="top-h">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">Behind the build</p>
+        <h1 id="top-h">A 2011 Kindle, rebuilt as an always-on home dashboard</h1>
+        <p class="subtitle">No cloud, no subscription, no new hardware. A Kindle 4 that nobody wanted now shows two cities' time and weather, today's calendar and a quote, refreshed every five minutes. This is the honest version of how it got built, including the parts that didn't work.</p>
+        <ul class="stats"><li class="stat"><strong class="grad">2011</strong><span>hardware, firmware 4.1.4</span></li><li class="stat"><strong class="grad">600x800</strong><span>greyscale e-ink screen</span></li><li class="stat"><strong class="grad">5 min</strong><span>default refresh (interval.txt)</span></li><li class="stat"><strong class="grad">0</strong><span>secrets found in the repo, history included</span></li></ul>
+      </div>
+      <div class="hero-photo"><img src="/img/16-kindle-dashboard-final.jpg" alt="The finished Kindle 4 e-ink dashboard showing calendar and weather" width="1050" height="1400" fetchpriority="high" decoding="async"></div>
+    </div>
+  </section>
+
+  <div class="container layout">
+    <nav class="rail" aria-label="Steps">
+      <button class="rail-toggle" type="button" aria-expanded="false" aria-controls="rail-panel">
+        <span class="rail-lab">Steps<span class="cur" id="rail-cur" aria-hidden="true"></span></span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6l5 5 5-5"></path></svg>
+      </button>
+      <div class="rail-panel" id="rail-panel">
+        <p class="rail-title">The walkthrough</p>
+        <div class="rail-list-wrap"><span class="rail-track" aria-hidden="true"><span class="rail-fill"></span></span><ol class="rail-list"><li><a href="#scope-and-cost" data-id="scope-and-cost"><span class="n">01</span><span>Decide the scope and the cost before touching anything</span></a></li><li><a href="#backup" data-id="backup"><span class="n">02</span><span>Back up the Kindle first</span></a></li><li><a href="#jailbreak" data-id="jailbreak"><span class="n">03</span><span>Jailbreak it</span></a></li><li><a href="#kual-mkk" data-id="kual-mkk"><span class="n">04</span><span>Install the launcher: MKK, KUAL and MRPI</span></a></li><li><a href="#renderer-v1" data-id="renderer-v1"><span class="n">05</span><span>Build the renderer, first on a Windows PC</span></a></li><li><a href="#iterate-layout" data-id="iterate-layout"><span class="n">06</span><span>Iterate the layout: two cities, split calendar</span></a></li><li><a href="#android-termux" data-id="android-termux"><span class="n">07</span><span>Move the renderer to an always-on Android tablet</span></a></li><li><a href="#kindle-extension" data-id="kindle-extension"><span class="n">08</span><span>Write the Kindle side and make it stick</span></a></li><li><a href="#status-bar" data-id="status-bar"><span class="n">09</span><span>Debug from photos: the status bar and the exit</span></a></li><li><a href="#offline-and-registration" data-id="offline-and-registration"><span class="n">10</span><span>Accept that it is a dead device, and use that</span></a></li><li><a href="#security-review" data-id="security-review"><span class="n">11</span><span>Scan it, attack it, then have it reviewed before publishing</span></a></li><li><a href="#architecture" data-id="architecture"><span class="n">··</span><span>How it fits together</span></a></li><li><a href="#ai-workflow" data-id="ai-workflow"><span class="n">··</span><span>Who did what: me and Claude</span></a></li><li><a href="#closing" data-id="closing"><span class="n">··</span><span>What I would do next</span></a></li></ol></div>
+      </div>
+    </nav>
+    <div class="steps" id="steps"><article class="step" id="scope-and-cost" aria-labelledby="scope-and-cost-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">01</span>
+      <div><p class="kicker">Step 1</p><h2 id="scope-and-cost-h">Decide the scope and the cost before touching anything</h2></div>
+    </header>
+    <div class="prose"><p>The device is a Kindle 4 non-touch on firmware 4.1.4, long out of support. Before any research or code, I asked the AI what the whole job would cost in tokens, and picked a mid-sized option rather than the thorough one or the cheapest one.</p>
+<p>That one question shaped everything after it. The research (which jailbreak, which download, which builds suit a Kindle 4) went to cheaper models: Haiku and Sonnet subagents, roughly 180k tokens between them. The decisions stayed with the main model, and the final calls stayed with me.</p>
+<p><strong>The design I settled on:</strong> the Kindle does no real work. A small Python program on an always-on machine draws a 600x800 greyscale PNG. The Kindle downloads it and paints it. That keeps 2011 software doing the one thing it can still do.</p>
+</div>
+    
+    <aside class="callout callout-tip" aria-label="Tip"><span class="callout-label">Tip</span><div class="prose"><p>Ask for a cost estimate up front, then split the work: cheap models for lookups and reading, the strongest model for decisions and anything you will have to trust later.</p>
+</div></aside>
+  </article><article class="step" id="backup" aria-labelledby="backup-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">02</span>
+      <div><p class="kicker">Step 2</p><h2 id="backup-h">Back up the Kindle first</h2></div>
+    </header>
+    <div class="prose"><p>Plug the Kindle in over USB and it shows up as a drive. Before any modification, I copied the whole <code>documents</code> folder off it. It takes a minute and it is the only undo button you get.</p>
+<p>The gotcha is that you will keep coming back to this drive. Every later step (jailbreak files, installers, the extension, the log file) is a copy and paste onto it, so it is worth knowing its layout now.</p>
+</div>
+    <div class="gallery"><figure class="shot landscape">
+    <button class="zoom" type="button" data-i="0" aria-label="Enlarge image: Windows File Explorer showing the Kindle mounted as a USB drive, with a documents folder and system files visible" aria-haspopup="dialog">
+      <img src="/img/01-kindle-usb-drive.jpg" alt="Windows File Explorer showing the Kindle mounted as a USB drive, with a documents folder and system files visible" width="567" height="606" loading="lazy" decoding="async">
+    </button>
+    <figcaption>The Kindle as a USB drive. Everything starts and ends here.</figcaption>
+  </figure></div>
+    <aside class="callout callout-tip" aria-label="Tip"><span class="callout-label">Tip</span><div class="prose"><p>Back up before you jailbreak, and keep the uninstall <code>.bin</code> that ships in the jailbreak zip.</p>
+</div></aside>
+  </article><article class="step" id="jailbreak" aria-labelledby="jailbreak-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">03</span>
+      <div><p class="kicker">Step 3</p><h2 id="jailbreak-h">Jailbreak it</h2></div>
+    </header>
+    <div class="prose"><p>I followed the Kindle 4 jailbreak guide on kindlemodding.org. You copy three items to the Kindle's root: <code>data.tar.gz</code>, <code>ENABLE_DIAGS</code> and <code>diagnostic_logs</code>. Then go to <strong>Menu, Settings, Menu, Restart</strong>.</p>
+<p>The Kindle reboots into a screen titled "TEQUILA - System Diags". From there the path is:</p>
+<ol>
+<li><code>D</code> (Exit, Reboot or Disable Diags)</li>
+<li><code>R</code> (Reboot System)</li>
+<li><code>Q</code> (To continue)</li>
+</ol>
+<p>You then get a screen saying "JailBreak! Please wait a moment while your Kindle is being freed". When it finishes, a "You are Jailbroken" entry appears.</p>
+<p>The repo deliberately does not redistribute any jailbreak or Kindle tooling. Get it from the original sources, which are kept up to date by the community.</p>
+</div>
+    <div class="gallery"><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="1" aria-label="Enlarge image: Kindle screen titled TEQUILA - System Diags listing menu options S, O, R, G, E, T, H, M, N, Y, U, D and X" aria-haspopup="dialog">
+      <img src="/img/02-diagnostics-mode.jpg" alt="Kindle screen titled TEQUILA - System Diags listing menu options S, O, R, G, E, T, H, M, N, Y, U, D and X" width="1050" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>The diagnostics menu. D, then R, then Q.</figcaption>
+  </figure><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="2" aria-label="Enlarge image: Kindle screen reading JailBreak! Please wait a moment while your Kindle is being freed, with a tree illustration" aria-haspopup="dialog">
+      <img src="/img/03-jailbreak-running.jpg" alt="Kindle screen reading JailBreak! Please wait a moment while your Kindle is being freed, with a tree illustration" width="1050" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>The jailbreak running.</figcaption>
+  </figure><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="3" aria-label="Enlarge image: Kindle screen showing USB Drive Mode after the reboot" aria-haspopup="dialog">
+      <img src="/img/04-usb-drive-mode.jpg" alt="Kindle screen showing USB Drive Mode after the reboot" width="1050" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>Back in USB Drive Mode afterwards.</figcaption>
+  </figure></div>
+    <aside class="callout callout-warning" aria-label="Warning"><span class="callout-label">Warning</span><div class="prose"><p>This is the guide for the Kindle 4 non-touch. I have only done it on firmware 4.1.4. Other models need different jailbreaks, and I have not tested any of them.</p>
+</div></aside>
+  </article><article class="step" id="kual-mkk" aria-labelledby="kual-mkk-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">04</span>
+      <div><p class="kicker">Step 4</p><h2 id="kual-mkk-h">Install the launcher: MKK, KUAL and MRPI</h2></div>
+    </header>
+    <div class="prose"><p>A jailbreak on its own gives you nothing to click. Three more pieces make it usable.</p>
+<ul>
+<li><strong>MobileRead Kindlet Kit (MKK):</strong> copy <code>Update_mkk-20141129-k4-ALL_install.bin</code> to the Kindle's root, then run <strong>Menu, Settings, Menu, Update Your Kindle</strong>. Without it, KUAL on a Kindle 4 reports that MKK is not installed.</li>
+<li><strong>Legacy KUAL:</strong> put <code>KUAL-KDK-1.0.azw2</code> in the <code>documents</code> folder. It shows up in the library as "KUAL".</li>
+<li><strong>MRPI:</strong> the package installer that goes with it.</li>
+</ul>
+<p>Once it worked, KUAL showed a footer reading "v2.7.37 ... K4", which was a satisfying sign I had the right build for this model. As a bonus I installed KOReader (the <code>kindle</code> package) as a better reader.</p>
+<p>I also created an empty folder named <code>update.bin.tmp.partial</code> in the root. It is documented as an update blocker for newer firmware. It is untested on the Kindle 4, harmless, and Amazon is no longer releasing Kindle 4 updates anyway.</p>
+</div>
+    <div class="gallery"><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="4" aria-label="Enlarge image: KUAL menu on the Kindle listing KUAL, Helper, KOReader and Quit, with a footer showing v2.7.37 and K4" aria-haspopup="dialog">
+      <img src="/img/05-kual-launcher.jpg" alt="KUAL menu on the Kindle listing KUAL, Helper, KOReader and Quit, with a footer showing v2.7.37 and K4" width="1050" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>KUAL running on the Kindle 4.</figcaption>
+  </figure><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="5" aria-label="Enlarge image: KOReader quickstart guide displayed on the Kindle screen" aria-haspopup="dialog">
+      <img src="/img/06-koreader.jpg" alt="KOReader quickstart guide displayed on the Kindle screen" width="1050" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>KOReader, the bonus reader.</figcaption>
+  </figure></div>
+    <aside class="callout callout-note" aria-label="Note"><span class="callout-label">Note</span><div class="prose"><p>The MKK download lives on a MobileRead thread that needs a free account. Allow ten minutes for that.</p>
+</div></aside>
+  </article><article class="step" id="renderer-v1" aria-labelledby="renderer-v1-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">05</span>
+      <div><p class="kicker">Step 5</p><h2 id="renderer-v1-h">Build the renderer, first on a Windows PC</h2></div>
+    </header>
+    <div class="prose"><p>The renderer is <code>renderer/dashboard.py</code>. It uses Pillow to draw a 600x800 greyscale PNG, and it serves that one image over plain HTTP on the home Wi-Fi, by default on port 8765 at <code>/dash.png</code>.</p>
+<p>The first version was simple: one big clock, the weather from Open-Meteo, a TODAY list from my calendar, and a daily quote. The calendar comes from Google Calendar's secret iCal address (<strong>Settings, Settings for my calendars, Integrate calendar, Secret address in iCal format</strong>). I treat that address like a password, which becomes important in step 11.</p>
+<p>Setup on Windows is <code>renderer/config.example.json</code> copied to <code>config.json</code>, then <code>renderer/run-dashboard.bat</code>. The terminal prints "Dashboard ready. Kindle URL:" and the address to give the Kindle.</p>
+<p>The gotcha: Google refreshes its iCal feed on its own schedule, so a new event can take a few hours to appear. That is Google, not a bug in the renderer.</p>
+</div>
+    <div class="gallery"><figure class="shot landscape">
+    <button class="zoom" type="button" data-i="6" aria-label="Enlarge image: Google Calendar settings page in a dark theme showing language, region and time zone options" aria-haspopup="dialog">
+      <img src="/img/07-google-calendar-settings.jpg" alt="Google Calendar settings page in a dark theme showing language, region and time zone options" width="1341" height="846" loading="lazy" decoding="async">
+    </button>
+    <figcaption>Calendar settings, where the secret iCal address lives.</figcaption>
+  </figure><figure class="shot wide">
+    <button class="zoom" type="button" data-i="7" aria-label="Enlarge image: Windows terminal printing Dashboard ready. Kindle URL: followed by a blurred address" aria-haspopup="dialog">
+      <img src="/img/08-renderer-terminal.jpg" alt="Windows terminal printing Dashboard ready. Kindle URL: followed by a blurred address" width="1029" height="259" loading="lazy" decoding="async">
+    </button>
+    <figcaption>The renderer is up. Address blurred.</figcaption>
+  </figure><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="8" aria-label="Enlarge image: Browser showing the first dashboard version: one large clock, weather, a TODAY list and a quote" aria-haspopup="dialog">
+      <img src="/img/09-dashboard-v1-browser.jpg" alt="Browser showing the first dashboard version: one large clock, weather, a TODAY list and a quote" width="1108" height="1348" loading="lazy" decoding="async">
+    </button>
+    <figcaption>Version 1, previewed in a browser before it went near the Kindle.</figcaption>
+  </figure></div>
+    <aside class="callout callout-tip" aria-label="Tip"><span class="callout-label">Tip</span><div class="prose"><p>Open the printed URL in a normal browser first. Debugging the image on a PC is much faster than debugging it on e-ink.</p>
+</div></aside>
+  </article><article class="step" id="iterate-layout" aria-labelledby="iterate-layout-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">06</span>
+      <div><p class="kicker">Step 6</p><h2 id="iterate-layout-h">Iterate the layout: two cities, split calendar</h2></div>
+    </header>
+    <div class="prose"><p>Version 1 was a single clock. I wanted two cities side by side, so v2 shows Melbourne and Delhi, each with its own time, date and weather. The <code>cities</code> setting takes exactly two entries, shown left and right.</p>
+<p>Then the calendar got crowded, so I split it into two columns. Any event whose title starts with a prefix (<code>split_prefix</code>, default <code>T:</code>) goes into the second column with the prefix stripped. Each column shows up to five events, then "+N more".</p>
+<p>Refresh timing took a few passes too. The calendar is re-downloaded every 2 hours (<code>calendar_refresh_min</code> = 120), weather every 3 hours (<code>weather_refresh_min</code> = 180), and the PNG is redrawn every 60 seconds (<code>render_every_sec</code>) so the clock stays current.</p>
+</div>
+    <div class="gallery"><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="9" aria-label="Enlarge image: Dashboard version 2 screenshot with Melbourne and Delhi shown side by side, each with time and weather" aria-haspopup="dialog">
+      <img src="/img/10-dashboard-v2-two-cities.jpg" alt="Dashboard version 2 screenshot with Melbourne and Delhi shown side by side, each with time and weather" width="916" height="1216" loading="lazy" decoding="async">
+    </button>
+    <figcaption>Version 2: two cities side by side.</figcaption>
+  </figure><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="10" aria-label="Enlarge image: Clean 600 by 800 greyscale render of the dashboard using sample data, with two cities, a split calendar and a quote" aria-haspopup="dialog">
+      <img src="/img/dashboard-preview.png" alt="Clean 600 by 800 greyscale render of the dashboard using sample data, with two cities, a split calendar and a quote" width="600" height="800" loading="lazy" decoding="async">
+    </button>
+    <figcaption>The current layout with sample data.</figcaption>
+  </figure></div>
+    <aside class="callout callout-note" aria-label="Note"><span class="callout-label">Note</span><div class="prose"><p>If a download fails, the last good data stays on screen and the footer adds "offline: showing saved data".</p>
+</div></aside>
+  </article><article class="step" id="android-termux" aria-labelledby="android-termux-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">07</span>
+      <div><p class="kicker">Step 7</p><h2 id="android-termux-h">Move the renderer to an always-on Android tablet</h2></div>
+    </header>
+    <div class="prose"><p>A dashboard that needs my PC switched on is not a dashboard. So the renderer moved to an old Android tablet running Termux, with Termux:Boot to start it automatically.</p>
+<p>The flow is short:</p>
+<pre><code class="language-sh">bash android/setup.sh
+nano ~/kindle-dashboard/config.json
+~/kindle-dashboard/start.sh
+</code></pre>
+<p><code>setup.sh</code> installs Python and Pillow, copies the renderer into <code>~/kindle-dashboard</code>, creates <code>config.json</code> with <code>chmod 600</code>, and drops <code>boot-dashboard.sh</code> into <code>~/.termux/boot/</code>. After a reboot it waits 20 seconds, then starts the renderer. <code>stop.sh</code> stops it, and logs go to <code>~/kindle-dashboard/dash.log</code>.</p>
+<p>Two gotchas. Install Termux and Termux:Boot from F-Droid, because the Play Store build is unofficial and lags behind. And set Termux's battery usage to Unrestricted, or Android will eventually kill it. Also give the tablet a fixed address with a DHCP reservation, so the Kindle's URL keeps working.</p>
+</div>
+    <div class="gallery"><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="11" aria-label="Enlarge image: Termux on Android showing the package mirror selection and installation in progress" aria-haspopup="dialog">
+      <img src="/img/11-termux-install.jpg" alt="Termux on Android showing the package mirror selection and installation in progress" width="875" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>Termux picking mirrors and installing.</figcaption>
+  </figure><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="12" aria-label="Enlarge image: Termux after setup, with pip installs finished and a Setup done message" aria-haspopup="dialog">
+      <img src="/img/12-termux-setup-done.jpg" alt="Termux after setup, with pip installs finished and a Setup done message" width="875" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>setup.sh finished.</figcaption>
+  </figure><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="13" aria-label="Enlarge image: Termux showing Dashboard ready. Kindle URL: with the address blurred" aria-haspopup="dialog">
+      <img src="/img/13-termux-server-running.jpg" alt="Termux showing Dashboard ready. Kindle URL: with the address blurred" width="875" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>The tablet is now the server. Address blurred.</figcaption>
+  </figure></div>
+    <aside class="callout callout-warning" aria-label="Warning"><span class="callout-label">Warning</span><div class="prose"><p>Python 3.11 or newer is required, because of the pinned Pillow 13. An early draft of my own docs said otherwise. See step 11.</p>
+</div></aside>
+  </article><article class="step" id="kindle-extension" aria-labelledby="kindle-extension-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">08</span>
+      <div><p class="kicker">Step 8</p><h2 id="kindle-extension-h">Write the Kindle side and make it stick</h2></div>
+    </header>
+    <div class="prose"><p>The Kindle side is a KUAL extension in <code>kindle-extension/dashboard</code>. You copy it to <code>extensions/dashboard</code>, then copy <code>server.example.txt</code> to <code>server.txt</code> and put the renderer's URL in it. The menu has three items: Start dashboard, Stop dashboard and Show one update now.</p>
+<p>Under the hood, <code>bin/loop.sh</code> fetches the PNG with <code>wget</code> and <code>bin/fetch.sh</code> draws it with <code>eips -g</code>. The interval comes from <code>interval.txt</code> (default 300 seconds, with a floor of 30 so a typo can't hammer the server).</p>
+<p>The bug: "Show one update now" worked, but "Start dashboard" did not keep running. The background loop was dying when KUAL closed, because the old busybox on the Kindle lacked a helper I had assumed was there. The fix was <code>bin/start.sh</code>, which launches the loop fully detached (<code>setsid</code>, falling back to <code>nohup</code>, then a plain subshell) and logs to <code>extensions/dashboard/dashboard.log</code>. That file sits on the USB drive, so when something fails I can read why over USB.</p>
+<p>The Kindle also needs 2.4 GHz Wi-Fi. It can't join 5 GHz networks.</p>
+</div>
+    <div class="gallery"><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="14" aria-label="Enlarge image: The finished full-screen dashboard on the Kindle, held in a hand" aria-haspopup="dialog">
+      <img src="/img/16-kindle-dashboard-final.jpg" alt="The finished full-screen dashboard on the Kindle, held in a hand" width="1050" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>The result: the dashboard, full screen, on a 2011 Kindle.</figcaption>
+  </figure></div>
+    <aside class="callout callout-tip" aria-label="Tip"><span class="callout-label">Tip</span><div class="prose"><p>Build a "show one update now" action first. It separates "can the Kindle reach the server and draw" from "does my background loop survive", which are two different problems.</p>
+</div></aside>
+  </article><article class="step" id="status-bar" aria-labelledby="status-bar-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">09</span>
+      <div><p class="kicker">Step 9</p><h2 id="status-bar-h">Debug from photos: the status bar and the exit</h2></div>
+    </header>
+    <div class="prose"><p>The AI could not see the Kindle, so photos of the screen became the feedback loop. I would photograph it, describe what happened, and iterate. It is slower than a terminal, and it worked.</p>
+<p>The first photo showed the Kindle's own status bar drawn over the top of my dashboard. The fix is in <code>loop.sh</code>: with the default <code>hidebar.txt</code> set to <code>1</code>, it stops the Kindle's UI framework (<code>/etc/init.d/framework stop</code>) while the dashboard runs. <code>stop.sh</code> starts the framework again.</p>
+<p>That creates an exit problem, because KUAL is no longer on screen. The plan has two parts:</p>
+<ul>
+<li>Press <strong>Home</strong>. <code>loop.sh</code> uses the Kindle's <code>waitforkey</code> utility when it is present.</li>
+<li>Failing that, <strong>hold the power button for about 20 seconds</strong> to restart the Kindle. The dashboard does not start again by itself.</li>
+</ul>
+<p><strong>What is untested:</strong> the Home-key exit depends on <code>waitforkey</code> being available, and I have not verified it on every device. Setting <code>hidebar.txt</code> to <code>0</code> keeps the Kindle UI (and KUAL) running, but I have not tested that mode on any device. The power-button restart is the one I would rely on.</p>
+</div>
+    <div class="gallery"><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="15" aria-label="Enlarge image: The dashboard on the Kindle with the Kindle's own status bar drawn across the top; a name in the bar is blurred" aria-haspopup="dialog">
+      <img src="/img/14-kindle-status-bar.jpg" alt="The dashboard on the Kindle with the Kindle's own status bar drawn across the top; a name in the bar is blurred" width="1050" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>The bug: the Kindle's status bar drawing over the dashboard.</figcaption>
+  </figure></div>
+    <aside class="callout callout-warning" aria-label="Warning"><span class="callout-label">Warning</span><div class="prose"><p>Pausing the Kindle's UI framework is the aggressive option. Know the 20-second power-button restart before you start the dashboard, not after.</p>
+</div></aside>
+  </article><article class="step" id="offline-and-registration" aria-labelledby="offline-and-registration-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">10</span>
+      <div><p class="kicker">Step 10</p><h2 id="offline-and-registration-h">Accept that it is a dead device, and use that</h2></div>
+    </header>
+    <div class="prose"><p>I tried to deregister the Kindle and it failed: it can no longer reach Amazon's servers. It is also still registered to a previous owner's account. For a dashboard that only talks to my own tablet, that is fine. It never needs Amazon again, and I didn't want it to.</p>
+<p>That is why the image travels over plain HTTP. The Kindle 4's 2011 software can't do modern TLS, so I keep the server inside the home network, with no port forwarding, and I say so loudly in <code>SECURITY.md</code>.</p>
+<p>The practical takeaway is to stop trying to bring an end-of-life device back into its original ecosystem. Make it a thin client for something you control.</p>
+</div>
+    <div class="gallery"><figure class="shot portrait">
+    <button class="zoom" type="button" data-i="16" aria-label="Enlarge image: Kindle settings screen with an unable to connect dialog; registration details are blurred" aria-haspopup="dialog">
+      <img src="/img/15-kindle-registration.jpg" alt="Kindle settings screen with an unable to connect dialog; registration details are blurred" width="1050" height="1400" loading="lazy" decoding="async">
+    </button>
+    <figcaption>Deregistering failed because Amazon's servers are unreachable. Details blurred.</figcaption>
+  </figure></div>
+    
+  </article><article class="step" id="security-review" aria-labelledby="security-review-h">
+    <header class="step-head">
+      <span class="step-num" aria-hidden="true">11</span>
+      <div><p class="kicker">Step 11</p><h2 id="security-review-h">Scan it, attack it, then have it reviewed before publishing</h2></div>
+    </header>
+    <div class="prose"><p>A public repo with a calendar secret in the pipeline needs a proper check. My process had four layers.</p>
+<ul>
+<li><strong>Scanners:</strong> truffleHog (including git history), detect-secrets and secretlint for secrets; bandit for Python; shellcheck for the Kindle and Android scripts.</li>
+<li><strong>A custom deny-list scan</strong> of every git object for personal data and IP addresses.</li>
+<li><strong>Live attacks</strong> on the image server: path traversal and other HTTP methods. It serves only <code>/dash.png</code> or <code>/</code>, returns 404 for other paths and 501 for other methods, and never reads any other file.</li>
+<li><strong>Two independent AI reviews</strong> by separate subagents, one on security and privacy, one on accuracy, both told to be adversarial.</li>
+</ul>
+<p>The reviews found real problems that the tools had not:</p>
+<ol>
+<li>A personal detail visible in a photo. Text scanners can't read pixels, so images need a human (or a model) looking at them.</li>
+<li>The secret calendar URL path leaking into error logs. <code>redact()</code> in <code>dashboard.py</code> now strips it.</li>
+<li>Retries hammering the network during an outage. There is now a <code>retry_after_failure_min</code> wait, default 10.</li>
+<li>A wrong claim in my docs about the Python version. It needs 3.11 or newer.</li>
+</ol>
+<p>The calendar link lives only in <code>renderer/config.json</code>, which is git-ignored, and it never leaves the server. The Kindle only knows the renderer's address.</p>
+</div>
+    
+    <aside class="callout callout-tip" aria-label="Tip"><span class="callout-label">Tip</span><div class="prose"><p>Scan the pictures as well as the text. Every screenshot on this page had IP addresses, names and private details blurred before publishing.</p>
+</div></aside>
+  </article></div>
+  </div>
+
+  <section class="block" id="architecture" aria-labelledby="arch-h">
+    <div class="container arch-grid">
+      <div class="block-head">
+        <p class="kicker">Under the hood</p>
+        <h2 id="arch-h">How it fits together</h2>
+        <div class="prose"><p><strong>Pull, not push.</strong> An always-on machine (an Android tablet running Termux in my case) fetches and caches the calendar every 2 hours and the weather every 3 hours, renders a 600x800 PNG every 60 seconds, and serves only that image over plain HTTP on the home Wi-Fi.</p>
+<p>The Kindle runs <code>loop.sh</code>, which uses <code>wget</code> to fetch the image every 5 minutes and <code>eips</code> to draw it full screen. Either side can restart without breaking the other.</p>
+<p><strong>The secret stays on the server.</strong> The calendar URL lives in <code>renderer/config.json</code> and is never sent to the Kindle.</p>
+</div>
+      </div>
+      <figure class="arch-fig">
+<svg id="arch-svg" viewBox="0 0 420 850" role="img" aria-labelledby="arch-t arch-d" xmlns="http://www.w3.org/2000/svg">
+  <title id="arch-t">KindleHack architecture</title>
+  <desc id="arch-d">Google Calendar iCal and Open-Meteo feed over the internet into an always-on machine (Termux or PC) that fetches and caches the data, renders a 600 by 800 PNG and serves only that PNG over HTTP. Over home Wi-Fi with plain HTTP, a Kindle 4 runs loop.sh, which uses wget every 5 minutes, then eips to draw the image.</desc>
+  <defs>
+    <linearGradient id="dg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="850"><stop offset="0" stop-color="#00d9ff"></stop><stop offset="1" stop-color="#7c3aed"></stop></linearGradient>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9 Z" class="d-head"></path></marker>
+  </defs>
+
+  <g class="d-grp" id="d-net">
+    <rect class="d-zone" x="10" y="8" width="400" height="132" rx="16"></rect>
+    <text class="d-zone-label" x="26" y="32">THE INTERNET</text>
+    <rect class="d-node" x="24" y="48" width="178" height="72" rx="12"></rect>
+    <text class="d-t" x="113" y="79" text-anchor="middle">Google Calendar</text>
+    <text class="d-s" x="113" y="100" text-anchor="middle">private iCal feed</text>
+    <rect class="d-node p" x="218" y="48" width="178" height="72" rx="12"></rect>
+    <text class="d-t" x="307" y="79" text-anchor="middle">Open-Meteo</text>
+    <text class="d-s" x="307" y="100" text-anchor="middle">free weather API</text>
+  </g>
+
+  <g class="d-grp d-arr" id="d-a1">
+    <path class="d-arrow" pathLength="1" d="M113 120 V160 H210 V204" marker-end="url(#ah)"></path>
+    <path class="d-arrow" pathLength="1" d="M307 120 V160 H210"></path>
+    <rect class="d-lab-bg" x="222" y="150" width="62" height="20" rx="4"></rect>
+    <text class="d-lab" x="228" y="164">HTTPS</text>
+  </g>
+
+  <g class="d-grp" id="d-machine">
+    <rect class="d-zone d-zone-h" x="10" y="206" width="400" height="320" rx="16"></rect>
+    <text class="d-zone-label" x="26" y="230">ALWAYS-ON MACHINE · TERMUX OR PC</text>
+    <rect class="d-node" x="50" y="248" width="320" height="64" rx="12"></rect>
+    <text class="d-t" x="210" y="275" text-anchor="middle">Fetch + cache</text>
+    <text class="d-s" x="210" y="296" text-anchor="middle">calendar and weather, with fallbacks</text>
+    <path class="d-arrow" d="M210 312 V338" marker-end="url(#ah)"></path>
+    <rect class="d-node" x="50" y="342" width="320" height="64" rx="12"></rect>
+    <text class="d-t" x="210" y="369" text-anchor="middle">Render 600x800 PNG</text>
+    <text class="d-s" x="210" y="390" text-anchor="middle">greyscale, sized to the e-ink screen</text>
+    <path class="d-arrow" d="M210 406 V432" marker-end="url(#ah)"></path>
+    <rect class="d-node p" x="50" y="436" width="320" height="72" rx="12"></rect>
+    <text class="d-t" x="210" y="466" text-anchor="middle">HTTP server</text>
+    <text class="d-s" x="210" y="488" text-anchor="middle">serves only the PNG, nothing else</text>
+  </g>
+
+  <g class="d-grp d-arr" id="d-a2">
+    <path class="d-arrow" pathLength="1" d="M210 508 V636" marker-end="url(#ah)"></path>
+    <rect class="d-lab-bg" x="222" y="556" width="168" height="40" rx="4"></rect>
+    <text class="d-lab" x="228" y="572">home Wi-Fi</text>
+    <text class="d-lab" x="228" y="589">plain HTTP, LAN only</text>
+  </g>
+
+  <g class="d-grp" id="d-kindle">
+    <rect class="d-zone d-zone-h" x="10" y="640" width="400" height="200" rx="16"></rect>
+    <text class="d-zone-label" x="26" y="664">KINDLE 4</text>
+    <rect class="d-node" x="50" y="680" width="320" height="64" rx="12"></rect>
+    <text class="d-t" x="210" y="707" text-anchor="middle">loop.sh</text>
+    <text class="d-s" x="210" y="728" text-anchor="middle">wget the PNG every 5 min</text>
+    <path class="d-arrow" d="M210 744 V762" marker-end="url(#ah)"></path>
+    <rect class="d-node p" x="50" y="766" width="320" height="58" rx="12"></rect>
+    <text class="d-t" x="210" y="791" text-anchor="middle">eips</text>
+    <text class="d-s" x="210" y="811" text-anchor="middle">draws the image on e-ink</text>
+  </g>
+</svg></figure>
+    </div>
+  </section>
+
+  <section class="block" id="ai-workflow" aria-labelledby="ai-h">
+    <div class="container">
+      <div class="block-head"><p class="kicker">Working with AI</p><h2 id="ai-h">Who did what: me and Claude</h2><div class="prose"><p>I did not hand this to an AI and wait. It was a split of judgement and legwork, and the split mattered more than the model.</p>
+</div></div>
+      <div class="vs"><div class="vs-col vs-me"><h3>Me</h3><ul><li class="reveal"><div class="prose"><p><strong>Scope and cost.</strong> I asked for a token estimate before starting and chose a mid option.</p>
+</div></li><li class="reveal"><div class="prose"><p><strong>What done means.</strong> Always on, Kindle only downloads and draws, no PC required, nothing private in the repo.</p>
+</div></li><li class="reveal"><div class="prose"><p><strong>Security calls.</strong> What gets scanned, what gets attacked, what must never be public, and what to do with each finding.</p>
+</div></li><li class="reveal"><div class="prose"><p><strong>The physical work.</strong> Taking the photos, pressing the buttons, copying files over USB.</p>
+</div></li></ul></div><div class="vs-col vs-ai"><h3>Claude</h3><ul><li class="reveal"><div class="prose"><p><strong>Research.</strong> Finding download links and which builds suit a Kindle 4, delegated to Haiku and Sonnet subagents for about 180k tokens combined.</p>
+</div></li><li class="reveal"><div class="prose"><p><strong>Code.</strong> The renderer, the Termux scripts and the KUAL extension.</p>
+</div></li><li class="reveal"><div class="prose"><p><strong>Debugging from photos.</strong> It could not see the Kindle, so it worked from my photos and descriptions. That is how the detached-launch and status-bar fixes were found.</p>
+</div></li><li class="reveal"><div class="prose"><p><strong>Adversarial review.</strong> Two independent subagents checked security and accuracy. They found issues I had missed, and I decided what to fix.</p>
+</div></li></ul></div></div>
+    </div>
+  </section>
+
+  <section class="block closing" id="closing" aria-labelledby="close-h">
+    <div class="container closing-grid">
+      <div>
+        <p class="kicker">Next</p>
+        <h2 id="close-h">What I would do next</h2>
+        <div class="prose"><p>It has been running as a quiet, useful thing on the wall, which was the goal. Here is what I would do next.</p>
+<ul>
+<li><strong>Test the untested.</strong> The Home-key exit and the <code>hidebar.txt</code> = <code>0</code> mode are untested on every device. I would test both properly and update the README.</li>
+<li><strong>Make the Kindle exit friendlier.</strong> A visible hint on screen would beat remembering a 20-second power hold.</li>
+<li><strong>Try another Kindle model.</strong> Everything here is tested only on a Kindle 4 non-touch on firmware 4.1.4.</li>
+<li><strong>Add a guest-safe option.</strong> The server has no authentication, so for shared networks I would add a simple access check or tighter binding.</li>
+</ul>
+<p>The code is MIT-licensed. Everything is in the repo: the renderer, the Termux scripts, the Kindle extension and <code>SECURITY.md</code>. If you build one, tell me where it broke.</p>
+</div>
+        <div class="cta-row">
+          <a class="btn btn-lg" href="https://github.com/Abic7/KindleHack" target="_blank" rel="noopener">
+            <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"></path></svg>
+            View the code on GitHub</a>
+          <a class="btn btn-lg btn-ghost" href="https://cogniflow.com.au/portfolio">Back to portfolio</a>
+        </div>
+      </div>
+      <figure class="video-wrap">
+        <video controls="" muted="" playsinline="" preload="metadata" poster="/img/video-poster.jpg" aria-label="From a drawer-bound 2011 Kindle to a live dashboard: jailbreak, renderer, first refresh on e-ink.">
+          <source src="/video/kindlehack.mp4" type="video/mp4">
+        </video>
+        <figcaption>From a drawer-bound 2011 Kindle to a live dashboard: jailbreak, renderer, first refresh on e-ink.</figcaption>
+      </figure>
+    </div>
+  </section>
+</main>
+</div>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>&copy; CogniFlow Technologies</p>
+      <p>Screenshots have private details blurred.</p>
+    </div>
+  </footer>
+</body>
+</html>

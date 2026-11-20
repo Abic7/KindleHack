@@ -1,0 +1,15 @@
+{
+  "timezone": "Australia/Melbourne",
+  "cities": [
+    {"name": "Melbourne", "lat": -37.8136, "lon": 144.9631, "tz": "Australia/Melbourne"},
+    {"name": "Delhi", "lat": 28.6139, "lon": 77.2090, "tz": "Asia/Kolkata"}
+  ],
+  "ics_url": "",
+  "split_prefix": "T:",
+  "split_label": "TO DO",
+  "calendar_refresh_min": 120,
+  "weather_refresh_min": 180,
+  "render_every_sec": 60,
+  "bind": "0.0.0.0",
+  "port": 8765
+}

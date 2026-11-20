@@ -1,0 +1,158 @@
+{
+  "meta": {
+    "title": "KindleHack: behind the build of a 2011 Kindle home dashboard",
+    "description": "How I turned a Kindle 4 from 2011 into an always-on e-ink home dashboard, what broke, how I secured it, and where AI helped and didn't."
+  },
+  "hero": {
+    "eyebrow": "Behind the build",
+    "title": "A 2011 Kindle, rebuilt as an always-on home dashboard",
+    "subtitle": "No cloud, no subscription, no new hardware. A Kindle 4 that nobody wanted now shows two cities' time and weather, today's calendar and a quote, refreshed every five minutes. This is the honest version of how it got built, including the parts that didn't work.",
+    "stats": [
+      { "value": "2011", "label": "hardware, firmware 4.1.4" },
+      { "value": "600x800", "label": "greyscale e-ink screen" },
+      { "value": "5 min", "label": "default refresh (interval.txt)" },
+      { "value": "0", "label": "secrets found in the repo, history included" }
+    ]
+  },
+  "sections": [
+    {
+      "id": "scope-and-cost",
+      "kicker": "Step 1",
+      "title": "Decide the scope and the cost before touching anything",
+      "body_md": "The device is a Kindle 4 non-touch on firmware 4.1.4, long out of support. Before any research or code, I asked the AI what the whole job would cost in tokens, and picked a mid-sized option rather than the thorough one or the cheapest one.\n\nThat one question shaped everything after it. The research (which jailbreak, which download, which builds suit a Kindle 4) went to cheaper models: Haiku and Sonnet subagents, roughly 180k tokens between them. The decisions stayed with the main model, and the final calls stayed with me.\n\n**The design I settled on:** the Kindle does no real work. A small Python program on an always-on machine draws a 600x800 greyscale PNG. The Kindle downloads it and paints it. That keeps 2011 software doing the one thing it can still do.",
+      "images": [],
+      "callout": { "type": "tip", "md": "Ask for a cost estimate up front, then split the work: cheap models for lookups and reading, the strongest model for decisions and anything you will have to trust later." }
+    },
+    {
+      "id": "backup",
+      "kicker": "Step 2",
+      "title": "Back up the Kindle first",
+      "body_md": "Plug the Kindle in over USB and it shows up as a drive. Before any modification, I copied the whole `documents` folder off it. It takes a minute and it is the only undo button you get.\n\nThe gotcha is that you will keep coming back to this drive. Every later step (jailbreak files, installers, the extension, the log file) is a copy and paste onto it, so it is worth knowing its layout now.",
+      "images": [
+        { "src": "img/01-kindle-usb-drive.jpg", "alt": "Windows File Explorer showing the Kindle mounted as a USB drive, with a documents folder and system files visible", "caption": "The Kindle as a USB drive. Everything starts and ends here." }
+      ],
+      "callout": { "type": "tip", "md": "Back up before you jailbreak, and keep the uninstall `.bin` that ships in the jailbreak zip." }
+    },
+    {
+      "id": "jailbreak",
+      "kicker": "Step 3",
+      "title": "Jailbreak it",
+      "body_md": "I followed the Kindle 4 jailbreak guide on kindlemodding.org. You copy three items to the Kindle's root: `data.tar.gz`, `ENABLE_DIAGS` and `diagnostic_logs`. Then go to **Menu, Settings, Menu, Restart**.\n\nThe Kindle reboots into a screen titled \"TEQUILA - System Diags\". From there the path is:\n\n1. `D` (Exit, Reboot or Disable Diags)\n2. `R` (Reboot System)\n3. `Q` (To continue)\n\nYou then get a screen saying \"JailBreak! Please wait a moment while your Kindle is being freed\". When it finishes, a \"You are Jailbroken\" entry appears.\n\nThe repo deliberately does not redistribute any jailbreak or Kindle tooling. Get it from the original sources, which are kept up to date by the community.",
+      "images": [
+        { "src": "img/02-diagnostics-mode.jpg", "alt": "Kindle screen titled TEQUILA - System Diags listing menu options S, O, R, G, E, T, H, M, N, Y, U, D and X", "caption": "The diagnostics menu. D, then R, then Q." },
+        { "src": "img/03-jailbreak-running.jpg", "alt": "Kindle screen reading JailBreak! Please wait a moment while your Kindle is being freed, with a tree illustration", "caption": "The jailbreak running." },
+        { "src": "img/04-usb-drive-mode.jpg", "alt": "Kindle screen showing USB Drive Mode after the reboot", "caption": "Back in USB Drive Mode afterwards." }
+      ],
+      "callout": { "type": "warning", "md": "This is the guide for the Kindle 4 non-touch. I have only done it on firmware 4.1.4. Other models need different jailbreaks, and I have not tested any of them." }
+    },
+    {
+      "id": "kual-mkk",
+      "kicker": "Step 4",
+      "title": "Install the launcher: MKK, KUAL and MRPI",
+      "body_md": "A jailbreak on its own gives you nothing to click. Three more pieces make it usable.\n\n- **MobileRead Kindlet Kit (MKK):** copy `Update_mkk-20141129-k4-ALL_install.bin` to the Kindle's root, then run **Menu, Settings, Menu, Update Your Kindle**. Without it, KUAL on a Kindle 4 reports that MKK is not installed.\n- **Legacy KUAL:** put `KUAL-KDK-1.0.azw2` in the `documents` folder. It shows up in the library as \"KUAL\".\n- **MRPI:** the package installer that goes with it.\n\nOnce it worked, KUAL showed a footer reading \"v2.7.37 ... K4\", which was a satisfying sign I had the right build for this model. As a bonus I installed KOReader (the `kindle` package) as a better reader.\n\nI also created an empty folder named `update.bin.tmp.partial` in the root. It is documented as an update blocker for newer firmware. It is untested on the Kindle 4, harmless, and Amazon is no longer releasing Kindle 4 updates anyway.",
+      "images": [
+        { "src": "img/05-kual-launcher.jpg", "alt": "KUAL menu on the Kindle listing KUAL, Helper, KOReader and Quit, with a footer showing v2.7.37 and K4", "caption": "KUAL running on the Kindle 4." },
+        { "src": "img/06-koreader.jpg", "alt": "KOReader quickstart guide displayed on the Kindle screen", "caption": "KOReader, the bonus reader." }
+      ],
+      "callout": { "type": "note", "md": "The MKK download lives on a MobileRead thread that needs a free account. Allow ten minutes for that." }
+    },
+    {
+      "id": "renderer-v1",
+      "kicker": "Step 5",
+      "title": "Build the renderer, first on a Windows PC",
+      "body_md": "The renderer is `renderer/dashboard.py`. It uses Pillow to draw a 600x800 greyscale PNG, and it serves that one image over plain HTTP on the home Wi-Fi, by default on port 8765 at `/dash.png`.\n\nThe first version was simple: one big clock, the weather from Open-Meteo, a TODAY list from my calendar, and a daily quote. The calendar comes from Google Calendar's secret iCal address (**Settings, Settings for my calendars, Integrate calendar, Secret address in iCal format**). I treat that address like a password, which becomes important in step 11.\n\nSetup on Windows is `renderer/config.example.json` copied to `config.json`, then `renderer/run-dashboard.bat`. The terminal prints \"Dashboard ready. Kindle URL:\" and the address to give the Kindle.\n\nThe gotcha: Google refreshes its iCal feed on its own schedule, so a new event can take a few hours to appear. That is Google, not a bug in the renderer.",
+      "images": [
+        { "src": "img/07-google-calendar-settings.jpg", "alt": "Google Calendar settings page in a dark theme showing language, region and time zone options", "caption": "Calendar settings, where the secret iCal address lives." },
+        { "src": "img/08-renderer-terminal.jpg", "alt": "Windows terminal printing Dashboard ready. Kindle URL: followed by a blurred address", "caption": "The renderer is up. Address blurred." },
+        { "src": "img/09-dashboard-v1-browser.jpg", "alt": "Browser showing the first dashboard version: one large clock, weather, a TODAY list and a quote", "caption": "Version 1, previewed in a browser before it went near the Kindle." }
+      ],
+      "callout": { "type": "tip", "md": "Open the printed URL in a normal browser first. Debugging the image on a PC is much faster than debugging it on e-ink." }
+    },
+    {
+      "id": "iterate-layout",
+      "kicker": "Step 6",
+      "title": "Iterate the layout: two cities, split calendar",
+      "body_md": "Version 1 was a single clock. I wanted two cities side by side, so v2 shows Melbourne and Delhi, each with its own time, date and weather. The `cities` setting takes exactly two entries, shown left and right.\n\nThen the calendar got crowded, so I split it into two columns. Any event whose title starts with a prefix (`split_prefix`, default `T:`) goes into the second column with the prefix stripped. Each column shows up to five events, then \"+N more\".\n\nRefresh timing took a few passes too. The calendar is re-downloaded every 2 hours (`calendar_refresh_min` = 120), weather every 3 hours (`weather_refresh_min` = 180), and the PNG is redrawn every 60 seconds (`render_every_sec`) so the clock stays current.",
+      "images": [
+        { "src": "img/10-dashboard-v2-two-cities.jpg", "alt": "Dashboard version 2 screenshot with Melbourne and Delhi shown side by side, each with time and weather", "caption": "Version 2: two cities side by side." },
+        { "src": "img/dashboard-preview.png", "alt": "Clean 600 by 800 greyscale render of the dashboard using sample data, with two cities, a split calendar and a quote", "caption": "The current layout with sample data." }
+      ],
+      "callout": { "type": "note", "md": "If a download fails, the last good data stays on screen and the footer adds \"offline: showing saved data\"." }
+    },
+    {
+      "id": "android-termux",
+      "kicker": "Step 7",
+      "title": "Move the renderer to an always-on Android tablet",
+      "body_md": "A dashboard that needs my PC switched on is not a dashboard. So the renderer moved to an old Android tablet running Termux, with Termux:Boot to start it automatically.\n\nThe flow is short:\n\n```sh\nbash android/setup.sh\nnano ~/kindle-dashboard/config.json\n~/kindle-dashboard/start.sh\n```\n\n`setup.sh` installs Python and Pillow, copies the renderer into `~/kindle-dashboard`, creates `config.json` with `chmod 600`, and drops `boot-dashboard.sh` into `~/.termux/boot/`. After a reboot it waits 20 seconds, then starts the renderer. `stop.sh` stops it, and logs go to `~/kindle-dashboard/dash.log`.\n\nTwo gotchas. Install Termux and Termux:Boot from F-Droid, because the Play Store build is unofficial and lags behind. And set Termux's battery usage to Unrestricted, or Android will eventually kill it. Also give the tablet a fixed address with a DHCP reservation, so the Kindle's URL keeps working.",
+      "images": [
+        { "src": "img/11-termux-install.jpg", "alt": "Termux on Android showing the package mirror selection and installation in progress", "caption": "Termux picking mirrors and installing." },
+        { "src": "img/12-termux-setup-done.jpg", "alt": "Termux after setup, with pip installs finished and a Setup done message", "caption": "setup.sh finished." },
+        { "src": "img/13-termux-server-running.jpg", "alt": "Termux showing Dashboard ready. Kindle URL: with the address blurred", "caption": "The tablet is now the server. Address blurred." }
+      ],
+      "callout": { "type": "warning", "md": "Python 3.11 or newer is required, because of the pinned Pillow 13. An early draft of my own docs said otherwise. See step 11." }
+    },
+    {
+      "id": "kindle-extension",
+      "kicker": "Step 8",
+      "title": "Write the Kindle side and make it stick",
+      "body_md": "The Kindle side is a KUAL extension in `kindle-extension/dashboard`. You copy it to `extensions/dashboard`, then copy `server.example.txt` to `server.txt` and put the renderer's URL in it. The menu has three items: Start dashboard, Stop dashboard and Show one update now.\n\nUnder the hood, `bin/fetch.sh` downloads the PNG with `wget` and draws it with `eips -g`, and `bin/loop.sh` repeats that on the interval. The interval comes from `interval.txt` (default 300 seconds, with a floor of 30 so a typo can't hammer the server).\n\nThe bug: \"Show one update now\" worked, but \"Start dashboard\" did not keep running. The background loop was dying when KUAL closed, because the old busybox on the Kindle lacked a helper I had assumed was there. The fix was `bin/start.sh`, which launches the loop fully detached (`setsid`, falling back to `nohup`, then a plain subshell) and logs to `extensions/dashboard/dashboard.log`. That file sits on the USB drive, so when something fails I can read why over USB.\n\nThe Kindle also needs 2.4 GHz Wi-Fi. It can't join 5 GHz networks.",
+      "images": [
+        { "src": "img/16-kindle-dashboard-final.jpg", "alt": "The finished full-screen dashboard on the Kindle, held in a hand", "caption": "The result: the dashboard, full screen, on a 2011 Kindle." }
+      ],
+      "callout": { "type": "tip", "md": "Build a \"show one update now\" action first. It separates \"can the Kindle reach the server and draw\" from \"does my background loop survive\", which are two different problems." }
+    },
+    {
+      "id": "status-bar",
+      "kicker": "Step 9",
+      "title": "Debug from photos: the status bar and the exit",
+      "body_md": "The AI could not see the Kindle, so photos of the screen became the feedback loop. I would photograph it, describe what happened, and iterate. It is slower than a terminal, and it worked.\n\nThe first photo showed the Kindle's own status bar drawn over the top of my dashboard. The fix is in `loop.sh`: with the default `hidebar.txt` set to `1`, it stops the Kindle's UI framework (`/etc/init.d/framework stop`) while the dashboard runs. `stop.sh` starts the framework again.\n\nThat creates an exit problem, because KUAL is no longer on screen. The plan has two parts:\n\n- Press **Home**. `loop.sh` uses the Kindle's `waitforkey` utility when it is present.\n- Failing that, **hold the power button for about 20 seconds** to restart the Kindle. The dashboard does not start again by itself.\n\n**What is untested:** the Home-key exit depends on `waitforkey` being available, and I have not verified it on every device. Setting `hidebar.txt` to `0` keeps the Kindle UI (and KUAL) running, but I have not tested that mode on any device. The power-button restart is the one I would rely on.",
+      "images": [
+        { "src": "img/14-kindle-status-bar.jpg", "alt": "The dashboard on the Kindle with the Kindle's own status bar drawn across the top; a name in the bar is blurred", "caption": "The bug: the Kindle's status bar drawing over the dashboard." }
+      ],
+      "callout": { "type": "warning", "md": "Pausing the Kindle's UI framework is the aggressive option. Know the 20-second power-button restart before you start the dashboard, not after." }
+    },
+    {
+      "id": "offline-and-registration",
+      "kicker": "Step 10",
+      "title": "Accept that it is a dead device, and use that",
+      "body_md": "I tried to deregister the Kindle and it failed: it can no longer reach Amazon's servers. It is also still registered to a previous owner's account. For a dashboard that only talks to my own tablet, that is fine. It never needs Amazon again, and I didn't want it to.\n\nThat is why the image travels over plain HTTP. The Kindle 4's 2011 software can't do modern TLS, so I keep the server inside the home network, with no port forwarding, and I say so loudly in `SECURITY.md`.\n\nThe practical takeaway is to stop trying to bring an end-of-life device back into its original ecosystem. Make it a thin client for something you control.",
+      "images": [
+        { "src": "img/15-kindle-registration.jpg", "alt": "Kindle settings screen with an unable to connect dialog; registration details are blurred", "caption": "Deregistering failed because Amazon's servers are unreachable. Details blurred." }
+      ],
+      "callout": null
+    },
+    {
+      "id": "security-review",
+      "kicker": "Step 11",
+      "title": "Scan it, attack it, then have it reviewed before publishing",
+      "body_md": "A public repo with a calendar secret in the pipeline needs a proper check. My process had four layers.\n\n- **Scanners:** truffleHog (including git history), detect-secrets and secretlint for secrets; bandit for Python; shellcheck for the Kindle and Android scripts.\n- **A custom deny-list scan** of every git object for personal data and IP addresses.\n- **Live attacks** on the image server: path traversal and other HTTP methods. It serves only `/dash.png` or `/`, returns 404 for other paths and 501 for other methods, and never reads any other file.\n- **Two independent AI reviews** by separate subagents, one on security and privacy, one on accuracy, both told to be adversarial.\n\nThe reviews found real problems that the tools had not:\n\n1. A personal detail visible in a photo. Text scanners can't read pixels, so images need a human (or a model) looking at them.\n2. The secret calendar URL path leaking into error logs. `redact()` in `dashboard.py` now strips it.\n3. Retries hammering the network during an outage. There is now a `retry_after_failure_min` wait, default 10.\n4. A wrong claim in my docs about the Python version. It needs 3.11 or newer.\n\nThe calendar link lives only in `renderer/config.json`, which is git-ignored, and it never leaves the server. The Kindle only knows the renderer's address.",
+      "images": [],
+      "callout": { "type": "tip", "md": "Scan the pictures as well as the text. Every screenshot on this page had IP addresses, names and private details blurred before publishing." }
+    }
+  ],
+  "ai_workflow": {
+    "title": "Who did what: me and Claude",
+    "intro_md": "I did not hand this to an AI and wait. It was a split of judgement and legwork, and the split mattered more than the model.",
+    "items": [
+      { "who": "Me", "md": "**Scope and cost.** I asked for a token estimate before starting and chose a mid option." },
+      { "who": "Me", "md": "**What done means.** Always on, Kindle only downloads and draws, no PC required, nothing private in the repo." },
+      { "who": "Me", "md": "**Security calls.** What gets scanned, what gets attacked, what must never be public, and what to do with each finding." },
+      { "who": "Me", "md": "**The physical work.** Taking the photos, pressing the buttons, copying files over USB." },
+      { "who": "Claude", "md": "**Research.** Finding download links and which builds suit a Kindle 4, delegated to Haiku and Sonnet subagents for about 180k tokens combined." },
+      { "who": "Claude", "md": "**Code.** The renderer, the Termux scripts and the KUAL extension." },
+      { "who": "Claude", "md": "**Debugging from photos.** It could not see the Kindle, so it worked from my photos and descriptions. That is how the detached-launch and status-bar fixes were found." },
+      { "who": "Claude", "md": "**Adversarial review.** Two independent subagents checked security and accuracy. They found issues I had missed, and I decided what to fix." }
+    ]
+  },
+  "architecture": {
+    "title": "How it fits together",
+    "body_md": "**Pull, not push.** An always-on machine (an Android tablet running Termux in my case) fetches and caches the calendar every 2 hours and the weather every 3 hours, renders a 600x800 PNG every 60 seconds, and serves only that image over plain HTTP on the home Wi-Fi.\n\nThe Kindle runs `loop.sh`, which uses `wget` to fetch the image every 5 minutes and `eips` to draw it full screen. Either side can restart without breaking the other.\n\n**The secret stays on the server.** The calendar URL lives in `renderer/config.json` and is never sent to the Kindle."
+  },
+  "closing": {
+    "title": "What I would do next",
+    "body_md": "It has been running as a quiet, useful thing on the wall, which was the goal. Here is what I would do next.\n\n- **Test the untested.** The Home-key exit and the `hidebar.txt` = `0` mode are not verified on every device. I would test both properly and update the README.\n- **Make the Kindle exit friendlier.** A visible hint on screen would beat remembering a 20-second power hold.\n- **Try another Kindle model.** Everything here is tested only on a Kindle 4 non-touch on firmware 4.1.4.\n- **Add a guest-safe option.** The server has no authentication, so for shared networks I would add a simple access check or tighter binding.\n\nThe code is MIT-licensed. Everything is in the repo: the renderer, the Termux scripts, the Kindle extension and `SECURITY.md`. If you build one, tell me where it broke.",
+    "repo_url": "https://github.com/Abic7/KindleHack",
+    "portfolio_url": "https://cogniflow.com.au/portfolio",
+    "video": { "src": "video/kindlehack.mp4", "poster": "img/video-poster.jpg", "caption": "From a drawer-bound 2011 Kindle to a live dashboard: jailbreak, renderer, first refresh on e-ink." }
+  }
+}

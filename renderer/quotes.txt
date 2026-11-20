@@ -1,0 +1,18 @@
+# One quote per line:  text | author
+# Lines starting with # are ignored. The same quote is shown all day; long quotes are cut at 3 lines.
+# Kept to quotes with a traceable source; translations of older works vary.
+We suffer more often in imagination than in reality. | Seneca
+It is not that we have a short time to live, but that we waste a lot of it. | Seneca
+The best revenge is not to be like your enemy. | Marcus Aurelius
+Waste no more time arguing what a good man should be. Be one. | Marcus Aurelius
+The impediment to action advances action. What stands in the way becomes the way. | Marcus Aurelius
+First say to yourself what you would be; and then do what you have to do. | Epictetus
+No man is free who is not master of himself. | Epictetus
+The unexamined life is not worth living. | Socrates
+We are what we repeatedly do. | Will Durant, on Aristotle
+Well done is better than well said. | Benjamin Franklin
+A journey of a thousand miles begins with a single step. | Lao Tzu
+Do the difficult things while they are easy and do the great things while they are small. | Lao Tzu
+The only way to do great work is to love what you do. | Steve Jobs
+Not all those who wander are lost. | J. R. R. Tolkien
+Perfection is achieved not when there is nothing more to add, but when there is nothing left to take away. | Antoine de Saint-Exupéry

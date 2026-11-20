@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "name": "Dashboard",
+      "priority": 0,
+      "items": [
+        {"name": "Start dashboard", "priority": 1, "action": "/bin/sh", "params": "/mnt/us/extensions/dashboard/bin/start.sh", "exitmenu": true},
+        {"name": "Stop dashboard", "priority": 2, "action": "/bin/sh", "params": "/mnt/us/extensions/dashboard/bin/stop.sh", "exitmenu": true},
+        {"name": "Show one update now", "priority": 3, "action": "/bin/sh", "params": "/mnt/us/extensions/dashboard/bin/once.sh", "exitmenu": true}
+      ]
+    }
+  ]
+}
