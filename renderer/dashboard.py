@@ -29,6 +29,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, "config.json"), encoding="utf-8") as _f:
     CFG = json.load(_f)
 TZ = ZoneInfo(CFG.get("timezone", "Australia/Melbourne"))
+CLOCK_24H = str(CFG.get("clock_format", "12h")).lower() in ("24", "24h")
+
+
+def clock_parts(t):
+    """Return (time_text, suffix). 12h -> ('1:19', 'PM'); 24h -> ('13:19', '')."""
+    if CLOCK_24H:
+        return t.strftime("%H:%M"), ""
+    h = t.hour % 12 or 12
+    return f"{h}:{t.minute:02d}", "AM" if t.hour < 12 else "PM"
+
+
+def clock_short(t):
+    """Compact one-string form for event rows: '1:30pm' or '13:30'."""
+    a, b = clock_parts(t)
+    return a + b.lower()
 W, H = 600, 800
 OUT = os.path.join(HERE, "dash.png")
 
@@ -224,11 +239,22 @@ def render():
     d.line([(W // 2, 20), (W // 2, 370)], fill=0, width=1)
     f_city, f_time, f_date = _font(SANS_B, 22), _font(SANS_B, 76), _font(SANS, 22)
     f_temp, f_cond, f_small = _font(SANS_B, 60), _font(SANS_B, 24), _font(SANS, 20)
+    CLK = 76
+    while True:  # one clock size for both columns: widest time + AM/PM must fit the column
+        _fb, _fa = _font(SANS_B, CLK), _font(SANS_B, max(18, CLK // 3))
+        _w = d.textlength("00:00", font=_fb) + (10 + d.textlength("PM", font=_fa) if not CLOCK_24H else 0)
+        if _w <= COLW or CLK <= 40:
+            break
+        CLK -= 2
     for x, city in zip(cols, CITIES[:2]):
         ctz = ZoneInfo(city["tz"])
         cnow = now.astimezone(ctz)
         d.text((x, 16), city["name"].upper(), font=f_city, fill=0)
-        d.text((x, 40), cnow.strftime("%H:%M"), font=f_time, fill=0)
+        ttxt, tsuf = clock_parts(cnow)
+        f_big, f_ap = _font(SANS_B, CLK), _font(SANS_B, max(18, CLK // 3))
+        d.text((x, 40 + (76 - CLK) // 2), ttxt, font=f_big, fill=0)
+        if tsuf:
+            d.text((x + d.textlength(ttxt, font=f_big) + 10, 40 + (76 - CLK) // 2 + int(CLK * 0.62)), tsuf, font=f_ap, fill=0)
         d.text((x, 130), cnow.strftime("%a %d %b"), font=f_date, fill=60)
 
         y = 180
@@ -261,7 +287,7 @@ def render():
     heads = ["EVENTS", CFG.get("split_label", "TO DO")]
     d.line([(W // 2, 400), (W // 2, 625)], fill=0, width=1)
     f_ev, f_time, f_hd = _font(SANS, 22), _font(SANS_B, 22), _font(SANS_B, 22)
-    TIMEW = int(d.textlength("00:00", font=f_time)) + 10
+    TIMEW = int(d.textlength("00:00" if CLOCK_24H else "12:30pm", font=f_time)) + 10
     for x, h in zip(cols, heads):
         d.text((x, 400), h, font=f_hd, fill=0)
     try:
@@ -282,7 +308,7 @@ def render():
                     continue
                 shown = items[:5]
                 for allday, s, title in shown:
-                    label = "All day" if allday else s.strftime("%H:%M")
+                    label = "All day" if allday else clock_short(s)
                     if allday:
                         d.text((x, y), ellipsize(d, title, f_ev, COLW), font=f_ev, fill=0)
                     else:
@@ -310,7 +336,7 @@ def render():
                f"— {author}", font=_font(SANS, 20), fill=60)
 
     # Footer
-    footer = f"Updated {now.strftime('%H:%M')}"
+    footer = f"Updated {clock_short(now)}"
     if STALE:
         footer += "  ·  offline: showing saved data"
     d.text((M, H - 26), footer, font=_font(SANS, 16), fill=110)

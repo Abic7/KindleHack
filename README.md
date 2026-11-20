@@ -138,7 +138,8 @@ The extension writes a log to `extensions/dashboard/dashboard.log`, which you ca
 
 | Key | Default | Meaning |
 |---|---|---|
-| `timezone` | `Australia/Melbourne` | Time zone for "today" and the *Updated* footer |
+| `timezone` | `Australia/Melbourne` | Time zone for "today" and the *Updated* footer. Daylight saving follows the IANA database automatically |
+| `clock_format` | `12h` | `12h` shows 1:19 PM; set `24h` for 13:19 |
 | `cities` | Melbourne, Delhi | Exactly two `{name, lat, lon, tz}` entries; shown left and right |
 | `ics_url` | `""` | Secret iCal URL. Empty = calendar section shows a setup hint |
 | `split_prefix` | `T:` | Events whose title starts with this (case-insensitive) go in the second column, prefix removed |

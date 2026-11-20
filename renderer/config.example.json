@@ -1,5 +1,6 @@
 {
   "timezone": "Australia/Melbourne",
+  "clock_format": "12h",
   "cities": [
     {"name": "Melbourne", "lat": -37.8136, "lon": 144.9631, "tz": "Australia/Melbourne"},
     {"name": "Delhi", "lat": 28.6139, "lon": 77.2090, "tz": "Asia/Kolkata"}
