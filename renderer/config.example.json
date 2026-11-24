@@ -11,6 +11,15 @@
   "calendar_refresh_min": 120,
   "weather_refresh_min": 180,
   "render_every_sec": 60,
+  "sync_every_hours": 6,
+  "clock_margin_min": 120,
+  "full_refresh_every_min": 60,
+  "kindle_retry_min": 15,
+  "sync_after_wifi_on_min": 30,
+  "wifi_off": [
+    {"start_days": ["Sun", "Mon", "Tue", "Wed", "Thu"], "from": "22:00", "to": "06:00"},
+    {"start_days": ["Sat", "Sun"], "from": "00:00", "to": "06:00"}
+  ],
   "bind": "0.0.0.0",
   "port": 8765
 }

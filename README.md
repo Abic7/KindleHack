@@ -8,7 +8,7 @@ Turn an old **Kindle 4 (non-touch, 2011)** into an always-on e-ink home dashboar
   <img src="docs/kindle-photo.jpg" width="300" alt="Dashboard running on a Kindle 4">
 </p>
 
-The Kindle doesn't do any real work. A small Python program on an always-on machine (an old Android tablet works well) builds a 600×800 greyscale PNG, and the Kindle downloads it over your home Wi-Fi every few minutes and draws it full-screen.
+The Kindle doesn't do any real work. A small Python program on an always-on machine (an old Android tablet works well) builds a 600×800 greyscale PNG, and the Kindle connects to your home Wi-Fi only every few hours (6 by default), downloads one ready-made frame per minute, then switches Wi-Fi off and suspends between minutes. It wakes once a minute to draw the right frame, so the clock stays correct while the battery lasts for weeks.
 
 ## How it works
 
@@ -22,7 +22,7 @@ flowchart TB
     F["Fetch + cache<br/>calendar every 2 h, weather every 3 h"] --> R["Render 600×800 PNG<br/>every 60 s"] --> S["HTTP server<br/>serves only the PNG"]
   end
   subgraph Kindle["Kindle 4 (jailbroken)"]
-    L["loop.sh<br/>wget every 5 min"] --> E["eips<br/>draw full screen"]
+    L["loop.sh<br/>sync every 6 h, then suspend"] --> E["eips<br/>draw full screen"]
   end
   GC --> F
   OM --> F
@@ -55,9 +55,8 @@ kindle-extension/
   dashboard/              copied to the Kindle's extensions/ folder
     config.xml, menu.json KUAL menu definition
     server.example.txt    copy to server.txt with your renderer's URL (git-ignored)
-    interval.txt          seconds between refreshes (default 300, minimum 30)
     hidebar.txt           1 = hide the Kindle UI while running, 0 = keep it
-    bin/                  start.sh, loop.sh, fetch.sh, once.sh, stop.sh
+    bin/                  start.sh, loop.sh, lib.sh, once.sh, stop.sh
 docs/                     README images
 LICENSE, SECURITY.md
 ```
@@ -122,9 +121,9 @@ On every platform, open the printed URL (`http://<machine-ip>:8765/dash.png`) in
 
 | Item | What it does |
 |---|---|
-| Start dashboard | Starts the refresh loop in the background (default every 300 s, set in `interval.txt`) |
+| Start dashboard | Starts the loop: syncs frames, draws one per minute, suspends in between |
 | Stop dashboard | Stops the loop and restores the normal Kindle screen |
-| Show one update now | Downloads and draws the image once, which is useful for testing |
+| Sync now | Fetches fresh frames immediately (if the dashboard is running, at its next wake-up) |
 
 **Full screen and exiting:** by default (`hidebar.txt` = `1`) the dashboard pauses the Kindle's own interface so the status bar doesn't draw over it. While it runs, KUAL isn't on screen. To exit:
 - Press **Home**. This uses the Kindle's `waitforkey` utility when present. It isn't verified on every device, so test it once.
@@ -146,7 +145,13 @@ The extension writes a log to `extensions/dashboard/dashboard.log`, which you ca
 | `split_label` | `TO DO` | Heading of the second column |
 | `calendar_refresh_min` | `120` | How often the calendar is re-downloaded |
 | `weather_refresh_min` | `180` | How often the weather is re-downloaded |
-| `render_every_sec` | `60` | How often the PNG is redrawn (keeps the clock current) |
+| `render_every_sec` | `60` | How often the preview PNG (`/dash.png`) is redrawn |
+| `sync_every_hours` | `6` | How often the Kindle connects to Wi-Fi and downloads frames (1 to 24) |
+| `clock_margin_min` | `120` | Spare minutes of frames beyond the next sync, in case a sync fails |
+| `full_refresh_every_min` | `60` | Flashing full refresh interval, to clear ghosting (0 = only after syncs) |
+| `kindle_retry_min` | `15` | Retry delay after a failed sync |
+| `sync_after_wifi_on_min` | `30` | Minutes to wait after your router's Wi-Fi comes back before syncing |
+| `wifi_off` | see example | Periods your home Wi-Fi is switched off (`start_days`, `from`, `to`); the Kindle won't try to sync then |
 | `retry_after_failure_min` | `10` | After a failed download, wait this long before trying again |
 | `bind` | `0.0.0.0` | Address the server listens on. `0.0.0.0` = all interfaces (the Kindle needs LAN access) |
 | `port` | `8765` | HTTP port |
@@ -171,7 +176,8 @@ If a download fails, the last good data stays on screen, the footer adds "offlin
 ## Known limitations
 
 - Tested only on a **Kindle 4 non-touch, firmware 4.1.4**.
-- The clock on the Kindle is only as fresh as the refresh interval (5 minutes by default).
+- The clock is drawn from frames downloaded at the last sync. If the server is unreachable for longer than `clock_margin_min` past the next sync, the clock stops and the screen says so. The Kindle's own clock is corrected from the server at every sync.
+- While the dashboard runs the Kindle is suspended, so no button works. To exit, press Power, then Home within 30 seconds.
 - The Kindle 4 can't do modern HTTPS, so the image travels over plain HTTP on your LAN. Keep the server off the public internet (no port forwarding). See [SECURITY.md](SECURITY.md).
 - The Home-key exit depends on `waitforkey` being available. Holding power to restart always works.
 

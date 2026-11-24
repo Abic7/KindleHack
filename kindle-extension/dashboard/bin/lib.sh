@@ -1,0 +1,135 @@
+#!/bin/sh
+# shellcheck disable=SC2034  # variables are used by the scripts that source this file
+# Shared functions for loop.sh and once.sh (sourced, not run directly).
+#
+# Battery-saving design:
+#  - Wi-Fi is on only while syncing (every few hours; the server decides when).
+#  - Each sync downloads one full-screen frame per minute until the next sync.
+#  - Between minutes the Kindle suspends to RAM with an RTC wake alarm, wakes,
+#    draws the frame for the current minute, and suspends again.
+DIR=/mnt/us/extensions/dashboard
+CACHE=$DIR/cache
+STATE=$CACHE/state.txt
+LOG=$DIR/dashboard.log
+RTC=/sys/devices/platform/mxc_rtc.0/wakeup_enable
+
+log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "$LOG"; }
+
+trim_log() {  # keep the log on the USB drive small
+  if [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 200000 ]; then
+    tail -n 300 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+  fi
+}
+
+say() { eips 1 38 "$1                                        " >/dev/null 2>&1; }
+
+server_base() {  # accepts http://host:8765 or the old http://host:8765/dash.png
+  head -n 1 "$DIR/server.txt" 2>/dev/null | tr -d '\r\n ' | sed 's#/dash\.png$##; s#/$##'
+}
+
+num() {  # read a digits-only value from a key=value file; never executes the file
+  sed -n "s/^$1=\([0-9][0-9]*\)$/\1/p" "$2" | head -n 1
+}
+
+battery() { gasgauge-info -c 2>/dev/null | tr -dc '0-9'; }
+
+wifi_on()  { lipc-set-prop com.lab126.cmd wirelessEnable 1 >/dev/null 2>&1 || log "wifi_on: lipc failed"; }
+wifi_off() { lipc-set-prop com.lab126.cmd wirelessEnable 0 >/dev/null 2>&1 || log "wifi_off: lipc failed"; }
+
+load_state() {  # sets OFFSET START FRAMES NEXT_SYNC RETRY FULLMIN (empty if never synced)
+  OFFSET=0; START=; FRAMES=; NEXT_SYNC=0; RETRY=900; FULLMIN=60
+  [ -f "$STATE" ] || return 1
+  START=$(num start "$STATE"); FRAMES=$(num frames "$STATE"); NEXT_SYNC=$(num next_sync "$STATE")
+  RETRY=$(num retry "$STATE"); FULLMIN=$(num fullmin "$STATE"); AFTERWIFI=$(num afterwifi "$STATE")
+  OFFSET=$(sed -n 's/^offset=\(-\{0,1\}[0-9][0-9]*\)$/\1/p' "$STATE" | head -n 1)
+  [ -n "$OFFSET" ] || OFFSET=0
+  [ -n "$RETRY" ] || RETRY=900
+  [ -n "$FULLMIN" ] || FULLMIN=60
+  [ -n "$START" ] && [ -n "$FRAMES" ] && [ -n "$NEXT_SYNC" ]
+}
+
+now() { echo $(( $(date +%s) + OFFSET )); }   # server-corrected time
+
+# after_wifi_off TIME: TIME, or AFTERWIFI seconds after the home Wi-Fi comes back if TIME falls in
+# one of the off periods (or the router's boot time after them) the server listed (quiet=start-end
+# lines; digits only).
+after_wifi_off() {
+  T=$1
+  # shellcheck disable=SC2013  # values are digits-only, so word splitting is safe
+  for W in $(sed -n 's/^quiet=\([0-9][0-9]*\)-\([0-9][0-9]*\)$/\1-\2/p' "$STATE" 2>/dev/null); do
+    S=${W%-*}; E=${W#*-}
+    if [ "$T" -ge "$S" ] && [ "$T" -lt $((E + ${AFTERWIFI:-1800})) ]; then T=$((E + ${AFTERWIFI:-1800})); fi
+  done
+  echo "$T"
+}
+
+# sync [keep_wifi]: download a new set of frames. Returns non-zero on failure.
+sync_frames() {
+  BASE=$(server_base)
+  if [ -z "$BASE" ]; then
+    say "Dashboard: copy server.example.txt to server.txt and set your server address"
+    log "no server.txt"; return 1
+  fi
+  wifi_on
+  B=$(battery)
+  mkdir -p "$CACHE"
+  rm -f /tmp/dash_manifest.txt
+  ok=0; i=0
+  while [ $i -lt 20 ]; do  # Wi-Fi takes a while to reconnect: try for about a minute
+    if wget -q -O /tmp/dash_manifest.txt "$BASE/kindle/manifest.txt?batt=$B" 2>/dev/null \
+       && [ -s /tmp/dash_manifest.txt ]; then ok=1; break; fi
+    sleep 3; i=$((i + 1))
+  done
+  T_LOCAL=$(date +%s)
+  if [ $ok -ne 1 ]; then
+    log "sync: can't reach $BASE"; [ "$1" = keep_wifi ] || wifi_off; return 1
+  fi
+  M=/tmp/dash_manifest.txt
+  ID=$(num id $M); SE=$(num server_epoch $M); ST=$(num start_minute $M); FR=$(num frames $M)
+  NS=$(num next_sync $M); RT=$(num retry_sec $M); FM=$(num full_refresh_min $M); AW=$(num after_wifi_sec $M)
+  if [ -z "$ID" ] || [ -z "$SE" ] || [ -z "$ST" ] || [ -z "$FR" ] || [ -z "$NS" ]; then
+    log "sync: bad manifest"; [ "$1" = keep_wifi ] || wifi_off; return 1
+  fi
+  rm -f "$CACHE/frames.tar"
+  if ! wget -q -O "$CACHE/frames.tar" "$BASE/kindle/frames.tar?id=$ID" 2>/dev/null; then
+    log "sync: frames download failed"; rm -f "$CACHE/frames.tar"
+    [ "$1" = keep_wifi ] || wifi_off; return 1
+  fi
+  [ "$1" = keep_wifi ] || wifi_off   # done with the network: radio off before unpacking
+  rm -rf "$CACHE/frames.new"; mkdir -p "$CACHE/frames.new"
+  if ! tar -xf "$CACHE/frames.tar" -C "$CACHE/frames.new" 2>>"$LOG" \
+     || [ ! -s "$CACHE/frames.new/f0000.png" ]; then
+    log "sync: unpack failed"; rm -f "$CACHE/frames.tar"; return 1
+  fi
+  rm -f "$CACHE/frames.tar"
+  rm -rf "$CACHE/frames"; mv "$CACHE/frames.new" "$CACHE/frames"
+  {
+    echo "start=$ST"; echo "frames=$FR"; echo "next_sync=$NS"
+    echo "offset=$((SE - T_LOCAL))"; echo "retry=${RT:-900}"; echo "fullmin=${FM:-60}"; echo "afterwifi=${AW:-1800}"
+    grep '^quiet=[0-9][0-9]*-[0-9][0-9]*$' "$M"
+  } > "$STATE"
+  load_state
+  log "sync ok: $FR frames, battery ${B:-?}%, clock offset ${OFFSET}s, next sync in $(( (NS - $(now)) / 60 )) min"
+  FORCE_FULL=1
+  return 0
+}
+
+# Draw the frame for the current minute. Full (flashing) refresh after a sync,
+# on the hour (or every FULLMIN minutes) to clear ghosting; otherwise a partial update,
+# which only changes the pixels that differ (the clock digits).
+draw_now() {
+  [ -n "$START" ] || return 1
+  N=$(now); IDX=$(( N / 60 - START ))
+  [ $IDX -lt 0 ] && IDX=0
+  if [ $IDX -ge "$FRAMES" ]; then IDX=$((FRAMES - 1)); STALE_CLOCK=1; else STALE_CLOCK=0; fi
+  F=$(printf '%s/frames/f%04d.png' "$CACHE" "$IDX")
+  [ -f "$F" ] || { log "missing $F"; return 1; }
+  if [ "${FORCE_FULL:-0}" = 1 ] || { [ "$FULLMIN" -gt 0 ] && [ $(( (N / 60) % FULLMIN )) -eq 0 ]; }; then
+    eips -c >/dev/null 2>&1; eips -f -g "$F" >/dev/null 2>&1
+  else
+    eips -g "$F" >/dev/null 2>&1
+  fi
+  FORCE_FULL=0
+  [ "$STALE_CLOCK" = 1 ] && say "Clock stopped: can't reach the server since last sync"
+  return 0
+}

@@ -3,6 +3,10 @@ DIR=/mnt/us/extensions/dashboard
 LOG=$DIR/dashboard.log
 if [ -f /tmp/dashboard.pid ]; then kill "$(cat /tmp/dashboard.pid)" 2>/dev/null; rm -f /tmp/dashboard.pid; fi
 lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
+lipc-set-prop com.lab126.cmd wirelessEnable 1 >/dev/null 2>&1   # give Wi-Fi back to the Kindle
+G=/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+if [ -f /tmp/dashboard.governor ]; then cat /tmp/dashboard.governor > $G 2>/dev/null; rm -f /tmp/dashboard.governor; fi
+rm -f /tmp/dashboard.syncnow
 echo "=== stopped $(date) ===" >> "$LOG"
 eips -c
 if [ -f /tmp/dashboard.framework_stopped ]; then

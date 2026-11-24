@@ -1,1 +1,1 @@
-http://YOUR-SERVER-IP:8765/dash.png
+http://YOUR-SERVER-IP:8765

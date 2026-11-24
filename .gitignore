@@ -11,6 +11,7 @@ renderer/dash.png
 renderer/dash.png.tmp.png
 *.log
 *.pid
+kindle-extension/dashboard/cache/
 
 # Python / OS noise
 __pycache__/
