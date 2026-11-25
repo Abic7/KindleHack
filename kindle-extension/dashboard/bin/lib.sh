@@ -89,7 +89,7 @@ wifi_on()  { tmo 15 lipc-set-prop com.lab126.cmd wirelessEnable 1 >/dev/null 2>&
 wifi_off() { tmo 15 lipc-set-prop com.lab126.cmd wirelessEnable 0 >/dev/null 2>&1 || log "wifi_off: lipc failed or timed out"; }
 
 wifi_state() {  # one-line summary for the log
-  { tmo 5 wpa_cli -i wlan0 status 2>/dev/null | grep -e wpa_state -e '^ssid'; tmo 5 iwconfig wlan0 2>/dev/null | grep -e Signal; } | tr -s ' \n' ' '
+  { tmo 5 wpa_cli -i wlan0 status 2>/dev/null | grep -e wpa_state -e '^ssid'; tmo 5 iwconfig wlan0 2>/dev/null | grep -e Signal -e "Power Management" -e Missed; } | tr -s ' \n' ' '
 }
 
 wifi_up() {  # associated with an access point and has an IP address
@@ -104,6 +104,8 @@ wifi_ensure() {
   type wpa_cli >/dev/null 2>&1 || return 0   # no wpa_cli (not a Kindle): nothing to check
   n=0; END=$(( $(date +%s) + 120 ))
   while [ "$(date +%s)" -lt "$END" ]; do
+    # the chip's power saving makes it miss the router's beacons and drop off: keep it off while we sync
+    tmo 5 iwconfig wlan0 power off >/dev/null 2>&1
     wifi_up && { log "wifi: joined ($(wifi_state))"; return 0; }
     if [ $n -eq 3 ] || [ $((n % 10)) -eq 9 ]; then tmo 5 wpa_cli -i wlan0 reconnect >/dev/null 2>&1; fi
     sleep 3; n=$((n + 1))
