@@ -92,6 +92,7 @@ sync_frames() {
     say "Dashboard: copy server.example.txt to server.txt and set your server address"
     log "no server.txt"; return 1
   fi
+  say "Dashboard: connecting to Wi-Fi, please wait ($(date +%H:%M))"
   wifi_on
   B=$(battery)
   mkdir -p "$CACHE"
