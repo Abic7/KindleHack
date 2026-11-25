@@ -94,6 +94,19 @@ CITIES = CFG.get("cities", [
 ])
 
 
+def _valid_city(c):
+    try:
+        ZoneInfo(c["tz"]); float(c["lat"]); float(c["lon"]); str(c["name"])
+        return True
+    except Exception:
+        return False
+
+
+CITIES = [c for c in CITIES if isinstance(c, dict) and _valid_city(c)]
+if len(CITIES) < 2:
+    raise SystemExit("config.json: need two valid cities, each with name, lat, lon and tz")
+
+
 _CACHE = {}
 _URL_RE = re.compile(r"https?://\S+")
 _URLPATH_RE = re.compile(r"(url: )\S+", re.IGNORECASE)          # requests: "...with url: /path?query"
@@ -136,7 +149,7 @@ def cached(key, max_age_sec, fn):
     if fail and now - fail[0] < RETRY_SEC:      # recently failed: don't hammer the network
         if hit:
             return hit[1]
-        raise fail[1]
+        raise fail[1].with_traceback(None)   # a fresh traceback each time would grow without bound
     try:
         val = fn()
     except Exception as e:
@@ -204,7 +217,13 @@ def get_events(now):
 
 def get_quote(now):
     path = os.path.join(HERE, "quotes.txt")
-    lines = [l.strip() for l in open(path, encoding="utf-8") if l.strip() and not l.startswith("#")]
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = [l.strip() for l in f if l.strip() and not l.startswith("#")]
+    except OSError:
+        lines = []
+    if not lines:
+        return "", ""
     rng = random.Random(now.strftime("%Y%m%d"))  # same quote all day; not security-sensitive
     q = rng.choice(lines)  # nosec B311
     text, _, author = q.partition("|")
@@ -282,19 +301,21 @@ def draw_static(d, now, footer):
         try:
             w = get_weather(city["lat"], city["lon"], city["tz"])
             c, dly = w["current"], w["daily"]
+            today = now.date().isoformat()   # frames for later dates (after midnight) must not show yesterday's numbers
+            i0 = dly["time"].index(today) if today in dly["time"][:-1] else 0
             d.text((x, y), f"{round(c['temperature_2m'])}°", font=f_temp, fill=0)
             d.text((x, y + 74), ellipsize(d, WMO.get(c["weather_code"], "—"), f_cond, COLW), font=f_cond, fill=0)
             d.text((x, y + 106),
                    ellipsize(d, f"Feels {round(c['apparent_temperature'])}° · {round(c['wind_speed_10m'])} km/h", f_small, COLW),
                    font=f_small, fill=60)
             d.text((x, y + 134),
-                   ellipsize(d, f"Today {round(dly['temperature_2m_min'][0])}–{round(dly['temperature_2m_max'][0])}° · "
-                                f"Rain {dly['precipitation_probability_max'][0]}%", f_small, COLW),
+                   ellipsize(d, f"Today {round(dly['temperature_2m_min'][i0])}–{round(dly['temperature_2m_max'][i0])}° · "
+                                f"Rain {dly['precipitation_probability_max'][i0]}%", f_small, COLW),
                    font=f_small, fill=0)
-            tm = dt.date.fromisoformat(dly["time"][1])
+            tm = dt.date.fromisoformat(dly["time"][i0 + 1])
             d.text((x, y + 162),
-                   ellipsize(d, f"{tm.strftime('%a')} {round(dly['temperature_2m_min'][1])}–{round(dly['temperature_2m_max'][1])}° · "
-                                f"Rain {dly['precipitation_probability_max'][1]}%", f_small, COLW),
+                   ellipsize(d, f"{tm.strftime('%a')} {round(dly['temperature_2m_min'][i0 + 1])}–{round(dly['temperature_2m_max'][i0 + 1])}° · "
+                                f"Rain {dly['precipitation_probability_max'][i0 + 1]}%", f_small, COLW),
                    font=f_small, fill=90)
         except Exception as e:
             if not isinstance(e, requests.RequestException):
@@ -448,12 +469,12 @@ def next_sync_after(now):
     times = [day0 + dt.timedelta(hours=k * SYNC_HOURS) for k in range(0, 24 // SYNC_HOURS + 1)]
     times = [t for t in times if t < day0 + dt.timedelta(days=1)]
     times = [t + dt.timedelta(days=k) for k in range(3) for t in times]   # wall-clock: DST-safe
-    soon = now + dt.timedelta(minutes=5)
+    soon_ts = now.timestamp() + 300   # absolute time: wall-clock arithmetic is wrong across DST changes
     for t in times:
         for st, en in wins:
             if st <= t < en + dt.timedelta(minutes=AFTER_WIFI_MIN):
                 t = en + dt.timedelta(minutes=AFTER_WIFI_MIN)
-        if t > soon:
+        if t.timestamp() > soon_ts:
             return t
     return times[-1]
 
@@ -463,7 +484,7 @@ def build_bundle(battery=None):
     t0 = time.time()
     start = int(t0 // 60)
     with _BUNDLE_LOCK:
-        if _BUNDLE.get("id") == start and _BUNDLE.get("battery") == battery:
+        if _BUNDLE.get("id") == start:   # one bundle per minute whatever the battery value, so part sizes never change under a client
             return dict(_BUNDLE)   # same minute: reuse (cheap protection against repeat requests)
         now = dt.datetime.fromtimestamp(t0, TZ)
         nxt = next_sync_after(now)
@@ -543,10 +564,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         if body_wanted:
-            self.wfile.write(data)
+            mv = memoryview(data)    # chunked: the socket timeout then applies per chunk, not to the whole body
+            for i in range(0, len(data), 16384):
+                self.wfile.write(mv[i:i + 16384])
 
     def _send(self, body_wanted):
-        parts = urlsplit(self.path)
+        try:
+            parts = urlsplit(self.path)
+        except ValueError:
+            self.send_error(400)
+            return
         path, q = parts.path, parse_qs(parts.query)
         if path in ("/dash.png", "/"):
             try:
@@ -579,10 +606,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_GET(self):
-        self._send(True)
+        try:
+            self._send(True)
+        except (BrokenPipeError, ConnectionResetError):
+            pass   # the client went away mid-download
 
     def do_HEAD(self):
-        self._send(False)
+        try:
+            self._send(False)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def log_message(self, fmt, *args):
         # Escape control characters so a crafted request line can't inject terminal codes.
@@ -622,5 +655,5 @@ if __name__ == "__main__":
     socketserver.TCPServer.allow_reuse_address = True
     # 0.0.0.0 = reachable from your LAN, which the Kindle needs. Never port-forward this. See SECURITY.md.
     bind = CFG.get("bind", "0.0.0.0")  # nosec B104
-    with socketserver.ThreadingTCPServer((bind, port), Handler) as srv:
+    with http.server.ThreadingHTTPServer((bind, port), Handler) as srv:
         srv.serve_forever()
