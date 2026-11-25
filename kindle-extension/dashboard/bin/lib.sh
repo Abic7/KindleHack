@@ -9,7 +9,7 @@
 #    draws the frame for the current minute, and suspends again.
 DIR=/mnt/us/extensions/dashboard
 CACHE=$DIR/cache
-STATE=$CACHE/state.txt
+STATE=$CACHE/frames/state.txt   # inside frames/: the rename that swaps frames also swaps the state
 LOG=$DIR/dashboard.log
 RTC=/sys/devices/platform/mxc_rtc.0/wakeup_enable
 
@@ -28,10 +28,10 @@ server_base() {  # accepts http://host:8765 or the old http://host:8765/dash.png
 }
 
 num() {  # read a digits-only value from a key=value file; never executes the file
-  sed -n "s/^$1=\([0-9][0-9]*\)$/\1/p" "$2" | head -n 1
+  sed -n "s/^$1=\([0-9]\{1,10\}\)$/\1/p" "$2" | head -n 1
 }
 
-battery() { gasgauge-info -c 2>/dev/null | tr -dc '0-9'; }
+battery() { tmo 5 gasgauge-info -c 2>/dev/null | tr -dc '0-9'; }
 
 # tmo SECONDS command...: run a command but give up (and kill it) after SECONDS.
 # Kindle system commands can hang forever, which would freeze the whole dashboard.
@@ -67,8 +67,8 @@ wifi_up() {  # associated with an access point and has an IP address
 wifi_ensure() {
   log "wifi: checking ($(wifi_state))"
   command -v wpa_cli >/dev/null 2>&1 || return 0   # no wpa_cli (not a Kindle): nothing to check
-  n=0
-  while [ $n -lt 40 ]; do
+  n=0; END=$(( $(date +%s) + 120 ))
+  while [ "$(date +%s)" -lt "$END" ]; do
     wifi_up && { log "wifi: joined ($(wifi_state))"; return 0; }
     if [ $n -eq 3 ] || [ $((n % 10)) -eq 9 ]; then tmo 5 wpa_cli -i wlan0 reconnect >/dev/null 2>&1; fi
     sleep 3; n=$((n + 1))
@@ -82,7 +82,7 @@ load_state() {  # sets OFFSET START FRAMES NEXT_SYNC RETRY FULLMIN (empty if nev
   [ -f "$STATE" ] || return 1
   START=$(num start "$STATE"); FRAMES=$(num frames "$STATE"); NEXT_SYNC=$(num next_sync "$STATE")
   RETRY=$(num retry "$STATE"); FULLMIN=$(num fullmin "$STATE"); AFTERWIFI=$(num afterwifi "$STATE")
-  OFFSET=$(sed -n 's/^offset=\(-\{0,1\}[0-9][0-9]*\)$/\1/p' "$STATE" | head -n 1)
+  OFFSET=$(sed -n 's/^offset=\(-\{0,1\}[0-9]\{1,10\}\)$/\1/p' "$STATE" | head -n 1)
   [ -n "$OFFSET" ] || OFFSET=0
   [ -n "$RETRY" ] || RETRY=900
   [ -n "$FULLMIN" ] || FULLMIN=60
@@ -97,7 +97,7 @@ now() { echo $(( $(date +%s) + OFFSET )); }   # server-corrected time
 after_wifi_off() {
   T=$1
   # shellcheck disable=SC2013  # values are digits-only, so word splitting is safe
-  for W in $(sed -n 's/^quiet=\([0-9][0-9]*\)-\([0-9][0-9]*\)$/\1-\2/p' "$STATE" 2>/dev/null); do
+  for W in $(sed -n 's/^quiet=\([0-9]\{1,10\}\)-\([0-9]\{1,10\}\)$/\1-\2/p' "$STATE" 2>/dev/null); do
     S=${W%-*}; E=${W#*-}
     if [ "$T" -ge "$S" ] && [ "$T" -lt $((E + ${AFTERWIFI:-1800})) ]; then T=$((E + ${AFTERWIFI:-1800})); fi
   done
@@ -120,7 +120,7 @@ sync_frames() {
   rm -f /tmp/dash_manifest.txt
   ok=0; i=0
   while [ $i -lt 20 ]; do  # Wi-Fi takes a while to reconnect: try for about a minute
-    if wget -q -O /tmp/dash_manifest.txt "$BASE/kindle/manifest.txt?batt=$B" 2>/dev/null \
+    if wget -q -T 30 -O /tmp/dash_manifest.txt "$BASE/kindle/manifest.txt?batt=$B" 2>/dev/null \
        && [ -s /tmp/dash_manifest.txt ]; then ok=1; break; fi
     sleep 3; i=$((i + 1))
   done
@@ -134,17 +134,23 @@ sync_frames() {
   if [ -z "$ID" ] || [ -z "$SE" ] || [ -z "$ST" ] || [ -z "$FR" ] || [ -z "$NS" ]; then
     log "sync: bad manifest"; [ "$1" = keep_wifi ] || wifi_off; return 1
   fi
+  # Sanity limits: a nonsense manifest must not freeze or hammer the Kindle.
+  if [ "$FR" -lt 1 ] || [ "$FR" -gt 5000 ] || [ "$SE" -lt 1700000000 ] || [ "$SE" -gt 2100000000 ]; then
+    log "sync: manifest values out of range"; [ "$1" = keep_wifi ] || wifi_off; return 1
+  fi
+  [ "$NS" -lt $((SE + 300)) ] && NS=$((SE + 300))
+  [ "$NS" -gt $((SE + 90000)) ] && NS=$((SE + 90000))
   # Download in small parts (each size-checked, retried 3 times): one big file
   # is easily cut short by the Kindle's slow Wi-Fi.
   rm -rf "$CACHE/frames.new"; mkdir -p "$CACHE/frames.new"
-  PARTS=$(sed -n 's/^part=\([0-9][0-9]*\)-\([0-9][0-9]*\)$/\1-\2/p' "$M")
+  PARTS=$(sed -n 's/^part=\([0-9]\{1,6\}\)-\([0-9]\{1,9\}\)$/\1-\2/p' "$M")
   [ -n "$PARTS" ] || { log "sync: manifest lists no parts"; [ "$1" = keep_wifi ] || wifi_off; return 1; }
   say "Dashboard: downloading, please wait ($(date +%H:%M))"
   for PT in $PARTS; do
     K=${PT%-*}; SZ=${PT#*-}; got=0; tries=0
     while [ $tries -lt 3 ]; do
       rm -f "$CACHE/part.tar"
-      if wget -q -O "$CACHE/part.tar" "$BASE/kindle/frames.tar?id=$ID&p=$K" 2>/dev/null \
+      if wget -q -T 30 -O "$CACHE/part.tar" "$BASE/kindle/frames.tar?id=$ID&p=$K" 2>/dev/null \
          && [ "$(wc -c < "$CACHE/part.tar")" -eq "$SZ" ] \
          && tar -xf "$CACHE/part.tar" -C "$CACHE/frames.new" 2>>"$LOG"; then got=1; break; fi
       tries=$((tries + 1)); sleep 2
@@ -157,13 +163,13 @@ sync_frames() {
   done
   [ "$1" = keep_wifi ] || wifi_off   # done with the network: radio off
   [ -s "$CACHE/frames.new/f0000.png" ] || { log "sync: no first frame"; return 1; }
-  rm -rf "$CACHE/frames"; mv "$CACHE/frames.new" "$CACHE/frames"
   {
     echo "start=$ST"; echo "frames=$FR"; echo "next_sync=$NS"
     echo "offset=$((SE - T_LOCAL))"; echo "retry=${RT:-900}"; echo "fullmin=${FM:-60}"; echo "afterwifi=${AW:-1800}"
-    grep '^quiet=[0-9][0-9]*-[0-9][0-9]*$' "$M"
-  } > "$STATE"
-  load_state
+    grep '^quiet=[0-9]\{1,10\}-[0-9]\{1,10\}$' "$M"
+  } > "$CACHE/frames.new/state.txt" || { log "sync: cannot write state"; rm -rf "$CACHE/frames.new"; return 1; }
+  rm -rf "$CACHE/frames"; mv "$CACHE/frames.new" "$CACHE/frames"
+  load_state || { log "sync: state unreadable"; return 1; }
   log "sync ok: $FR frames, battery ${B:-?}%, clock offset ${OFFSET}s, next sync in $(( (NS - $(now)) / 60 )) min"
   FORCE_FULL=1
   return 0

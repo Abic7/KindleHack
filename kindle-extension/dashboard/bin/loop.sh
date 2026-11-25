@@ -62,11 +62,11 @@ sleep_to_next_minute() {
   fi
 }
 
-load_state
+load_state || NEXT_SYNC=0   # no usable state: sync now (and only then; failures wait RETRY)
 FORCE_FULL=1
 while true; do
   trim_log
-  if [ -f /tmp/dashboard.syncnow ] || [ "$(now)" -ge "${NEXT_SYNC:-0}" ] || [ -z "$START" ]; then
+  if [ -f /tmp/dashboard.syncnow ] || [ "$(now)" -ge "${NEXT_SYNC:-0}" ]; then
     rm -f /tmp/dashboard.syncnow
     if ! sync_frames radio_off; then
       # Keep ticking on the frames we have; try again in RETRY seconds,
