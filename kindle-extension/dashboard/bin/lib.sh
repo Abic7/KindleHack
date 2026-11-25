@@ -246,8 +246,10 @@ draw_now() {
   [ -f "$F" ] || { log "missing $F"; NEXT_SYNC=0; return 1; }
   if [ "${FORCE_FULL:-0}" = 1 ] || { [ "$FULLMIN" -gt 0 ] && [ $(( (N / 60) % FULLMIN )) -eq 0 ]; }; then
     eips -c >/dev/null 2>&1; eips -f -g "$F" >/dev/null 2>&1
+    sleep 4   # let the e-ink finish its flashing refresh before the Kindle can go to sleep
   else
     eips -g "$F" >/dev/null 2>&1
+    sleep 2   # same for a normal update: suspending mid-refresh leaves a garbled, washed-out screen
   fi
   FORCE_FULL=0
   [ "$STALE_CLOCK" = 1 ] && say "Clock stopped: cannot reach the server since last sync"
