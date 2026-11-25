@@ -3,6 +3,8 @@
 DIR=/mnt/us/extensions/dashboard
 LOG=$DIR/dashboard.log
 if [ -f /tmp/dashboard.pid ]; then kill "$(cat /tmp/dashboard.pid)" 2>/dev/null; rm -f /tmp/dashboard.pid; fi
+if [ -f /tmp/dashboard.keypid ]; then kill "$(cat /tmp/dashboard.keypid)" 2>/dev/null; rm -f /tmp/dashboard.keypid; fi
+killall waitforkey 2>/dev/null
 echo "=== start $(date) ===" > "$LOG"
 if command -v setsid >/dev/null 2>&1; then
   echo "launch: setsid" >> "$LOG"

@@ -39,15 +39,12 @@ tmo() {
   T=$1; shift
   "$@" &
   P=$!
-  I=0
-  while kill -0 "$P" 2>/dev/null; do
-    if [ $I -ge "$T" ]; then
-      kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null
-      log "timeout after ${T}s: $*"; return 124
-    fi
-    sleep 1; I=$((I + 1))
-  done
-  wait "$P"
+  ( sleep "$T"; kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null ) &
+  W=$!
+  wait "$P"; R=$?
+  kill "$W" 2>/dev/null
+  if [ "$R" -gt 128 ]; then log "timeout after ${T}s: $*"; return 124; fi
+  return $R
 }
 
 wifi_on()  { tmo 15 lipc-set-prop com.lab126.cmd wirelessEnable 1 >/dev/null 2>&1 || log "wifi_on: lipc failed or timed out"; }
@@ -66,7 +63,7 @@ wifi_up() {  # associated with an access point and has an IP address
 # nudging wpa_supplicant to reconnect). Returns non-zero if it never joined.
 wifi_ensure() {
   log "wifi: checking ($(wifi_state))"
-  command -v wpa_cli >/dev/null 2>&1 || return 0   # no wpa_cli (not a Kindle): nothing to check
+  type wpa_cli >/dev/null 2>&1 || return 0   # no wpa_cli (not a Kindle): nothing to check
   n=0; END=$(( $(date +%s) + 120 ))
   while [ "$(date +%s)" -lt "$END" ]; do
     wifi_up && { log "wifi: joined ($(wifi_state))"; return 0; }
@@ -120,7 +117,7 @@ sync_frames() {
   rm -f /tmp/dash_manifest.txt
   ok=0; i=0
   while [ $i -lt 20 ]; do  # Wi-Fi takes a while to reconnect: try for about a minute
-    if wget -q -T 30 -O /tmp/dash_manifest.txt "$BASE/kindle/manifest.txt?batt=$B" 2>/dev/null \
+    if tmo 30 wget -q -O /tmp/dash_manifest.txt "$BASE/kindle/manifest.txt?batt=$B" 2>/dev/null \
        && [ -s /tmp/dash_manifest.txt ]; then ok=1; break; fi
     sleep 3; i=$((i + 1))
   done
@@ -144,13 +141,13 @@ sync_frames() {
   # is easily cut short by the Kindle's slow Wi-Fi.
   rm -rf "$CACHE/frames.new"; mkdir -p "$CACHE/frames.new"
   PARTS=$(sed -n 's/^part=\([0-9]\{1,6\}\)-\([0-9]\{1,9\}\)$/\1-\2/p' "$M")
-  [ -n "$PARTS" ] || { log "sync: manifest lists no parts"; [ "$1" = keep_wifi ] || wifi_off; return 1; }
+  [ -n "$PARTS" ] || { log "sync: manifest lists no parts"; rm -rf "$CACHE/frames.new"; [ "$1" = keep_wifi ] || wifi_off; return 1; }
   say "Dashboard: downloading, please wait ($(date +%H:%M))"
   for PT in $PARTS; do
     K=${PT%-*}; SZ=${PT#*-}; got=0; tries=0
     while [ $tries -lt 3 ]; do
       rm -f "$CACHE/part.tar"
-      if wget -q -T 30 -O "$CACHE/part.tar" "$BASE/kindle/frames.tar?id=$ID&p=$K" 2>/dev/null \
+      if tmo 90 wget -q -O "$CACHE/part.tar" "$BASE/kindle/frames.tar?id=$ID&p=$K" 2>/dev/null \
          && [ "$(wc -c < "$CACHE/part.tar")" -eq "$SZ" ] \
          && tar -xf "$CACHE/part.tar" -C "$CACHE/frames.new" 2>>"$LOG"; then got=1; break; fi
       tries=$((tries + 1)); sleep 2
@@ -162,13 +159,16 @@ sync_frames() {
     fi
   done
   [ "$1" = keep_wifi ] || wifi_off   # done with the network: radio off
-  [ -s "$CACHE/frames.new/f0000.png" ] || { log "sync: no first frame"; return 1; }
+  [ -s "$CACHE/frames.new/f0000.png" ] || { log "sync: no first frame"; rm -rf "$CACHE/frames.new"; return 1; }
   {
     echo "start=$ST"; echo "frames=$FR"; echo "next_sync=$NS"
     echo "offset=$((SE - T_LOCAL))"; echo "retry=${RT:-900}"; echo "fullmin=${FM:-60}"; echo "afterwifi=${AW:-1800}"
     grep '^quiet=[0-9]\{1,10\}-[0-9]\{1,10\}$' "$M"
   } > "$CACHE/frames.new/state.txt" || { log "sync: cannot write state"; rm -rf "$CACHE/frames.new"; return 1; }
-  rm -rf "$CACHE/frames"; mv "$CACHE/frames.new" "$CACHE/frames"
+  # Swap in the new frames (state.txt travels inside), keeping the old set until the swap is done
+  rm -rf "$CACHE/frames.old"; [ -d "$CACHE/frames" ] && mv "$CACHE/frames" "$CACHE/frames.old"
+  mv "$CACHE/frames.new" "$CACHE/frames" || { log "sync: swap failed"; [ -d "$CACHE/frames.old" ] && mv "$CACHE/frames.old" "$CACHE/frames"; return 1; }
+  rm -rf "$CACHE/frames.old"
   load_state || { log "sync: state unreadable"; return 1; }
   log "sync ok: $FR frames, battery ${B:-?}%, clock offset ${OFFSET}s, next sync in $(( (NS - $(now)) / 60 )) min"
   FORCE_FULL=1
@@ -184,7 +184,7 @@ draw_now() {
   [ $IDX -lt 0 ] && IDX=0
   if [ $IDX -ge "$FRAMES" ]; then IDX=$((FRAMES - 1)); STALE_CLOCK=1; else STALE_CLOCK=0; fi
   F=$(printf '%s/frames/f%04d.png' "$CACHE" "$IDX")
-  [ -f "$F" ] || { log "missing $F"; return 1; }
+  [ -f "$F" ] || { log "missing $F"; NEXT_SYNC=0; return 1; }
   if [ "${FORCE_FULL:-0}" = 1 ] || { [ "$FULLMIN" -gt 0 ] && [ $(( (N / 60) % FULLMIN )) -eq 0 ]; }; then
     eips -c >/dev/null 2>&1; eips -f -g "$F" >/dev/null 2>&1
   else
