@@ -100,6 +100,16 @@ wifi_up() {  # associated with an access point and has an IP address
     && tmo 5 ifconfig wlan0 2>/dev/null | grep -q 'inet addr'
 }
 
+# The Kindle keeps its saved networks switched off in wpa_supplicant and only joins one when asked.
+# Switching the radio on is not enough, so ask the way the Kindle's own Wi-Fi screen does.
+wifi_enable_all() {
+  for id in $(tmo 5 wpa_cli -i wlan0 list_networks 2>/dev/null | sed -n 's/^\([0-9]\{1,3\}\)[^0-9].*/\1/p'); do
+    tmo 5 wpa_cli -i wlan0 enable_network "$id" >/dev/null 2>&1
+  done
+  tmo 5 wpa_cli -i wlan0 reconnect >/dev/null 2>&1
+}
+wifi_ask() { tmo 10 lipc-set-prop com.lab126.cmd ensureConnection wifi >/dev/null 2>&1; }
+
 # Make sure the Wi-Fi really joins a saved network before syncing (waits up to ~2 minutes,
 # nudging wpa_supplicant to reconnect). Returns non-zero if it never joined.
 wifi_ensure() {
@@ -110,10 +120,13 @@ wifi_ensure() {
     # the chip's power saving makes it miss the router's beacons and drop off: keep it off while we sync
     tmo 5 iwconfig wlan0 power off >/dev/null 2>&1
     wifi_up && { log "wifi: joined ($(wifi_state))"; return 0; }
-    if [ $n -eq 3 ] || [ $((n % 10)) -eq 9 ]; then tmo 5 wpa_cli -i wlan0 reconnect >/dev/null 2>&1; fi
+    # not joined yet: ask the Kindle to connect (step 2), enable the saved networks (step 5), then keep asking
+    if [ $n -eq 2 ]; then log "wifi: asking the Kindle to connect"; wifi_ask
+    elif [ $n -eq 5 ]; then log "wifi: enabling saved networks"; wifi_enable_all
+    elif [ $n -gt 5 ] && [ $((n % 8)) -eq 0 ]; then wifi_ask; wifi_enable_all; fi
     sleep 3; n=$((n + 1))
   done
-  log "wifi: did not join a network: $(wifi_state)"
+  log "wifi: did not join a network: $(wifi_state) networks: $(tmo 5 wpa_cli -i wlan0 list_networks 2>/dev/null | tr '\n\t' ';;')"
   return 1
 }
 
