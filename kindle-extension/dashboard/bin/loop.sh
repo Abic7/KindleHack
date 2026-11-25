@@ -73,7 +73,7 @@ while true; do
       # or once the home Wi-Fi is back if it's switched off by then
       NEXT_SYNC=$(after_wifi_off $(( $(now) + ${RETRY:-900} )))
       log "next sync attempt in $(( (NEXT_SYNC - $(now)) / 60 )) min"
-      [ -n "$START" ] || say "Dashboard: can't reach the server ($(date +%H:%M)), retrying"
+      [ -n "$START" ] || say "Dashboard: cannot reach the server ($(date +%H:%M)), retrying"
     fi
   fi
   draw_now

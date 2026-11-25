@@ -11,4 +11,4 @@ if [ -f /tmp/dashboard.pid ] && kill -0 "$(cat /tmp/dashboard.pid)" 2>/dev/null;
 fi
 load_state
 FORCE_FULL=1
-if sync_frames keep_wifi; then draw_now; else say "Dashboard: can't reach the server ($(date +%H:%M))"; fi
+if sync_frames keep_wifi; then draw_now; else say "Dashboard: cannot reach the server ($(date +%H:%M))"; fi

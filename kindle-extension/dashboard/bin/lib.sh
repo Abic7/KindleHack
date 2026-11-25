@@ -130,6 +130,6 @@ draw_now() {
     eips -g "$F" >/dev/null 2>&1
   fi
   FORCE_FULL=0
-  [ "$STALE_CLOCK" = 1 ] && say "Clock stopped: can't reach the server since last sync"
+  [ "$STALE_CLOCK" = 1 ] && say "Clock stopped: cannot reach the server since last sync"
   return 0
 }
