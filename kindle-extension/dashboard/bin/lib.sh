@@ -39,12 +39,15 @@ tmo() {
   T=$1; shift
   "$@" &
   P=$!
-  ( sleep "$T"; kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null ) &
-  W=$!
-  wait "$P"; R=$?
-  kill "$W" 2>/dev/null
-  if [ "$R" -gt 128 ]; then log "timeout after ${T}s: $*"; return 124; fi
-  return $R
+  I=0
+  while kill -0 "$P" 2>/dev/null; do
+    if [ $I -ge "$T" ]; then
+      kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null
+      log "timeout after ${T}s: $*"; return 124   # give up on it even if the kernel will not let it die
+    fi
+    sleep 1; I=$((I + 1))
+  done
+  wait "$P"
 }
 
 # If the server's address changed (the tablet got a new DHCP address), find it again:
@@ -151,6 +154,7 @@ sync_frames() {
   say "Dashboard: connecting to Wi-Fi, please wait ($(date +%H:%M))"
   log "sync: start"
   wifi_on
+  log "sync: radio on"
   wifi_ensure
   B=$(battery)
   mkdir -p "$CACHE"
@@ -205,7 +209,7 @@ sync_frames() {
   {
     echo "start=$ST"; echo "frames=$FR"; echo "next_sync=$NS"
     echo "offset=$((SE - T_LOCAL))"; echo "retry=${RT:-900}"; echo "fullmin=${FM:-60}"; echo "afterwifi=${AW:-1800}"
-    grep '^quiet=[0-9]\{1,10\}-[0-9]\{1,10\}$' "$M"
+    grep '^quiet=[0-9]\{1,10\}-[0-9]\{1,10\}$' "$M" || true   # no wifi_off rules is fine
   } > "$CACHE/frames.new/state.txt" || { log "sync: cannot write state"; rm -rf "$CACHE/frames.new"; return 1; }
   # Swap in the new frames (state.txt travels inside), keeping the old set until the swap is done
   rm -rf "$CACHE/frames.old"; [ -d "$CACHE/frames" ] && mv "$CACHE/frames" "$CACHE/frames.old"
