@@ -33,30 +33,49 @@ num() {  # read a digits-only value from a key=value file; never executes the fi
 
 battery() { gasgauge-info -c 2>/dev/null | tr -dc '0-9'; }
 
+# tmo SECONDS command...: run a command but give up (and kill it) after SECONDS.
+# Kindle system commands can hang forever, which would freeze the whole dashboard.
+tmo() {
+  T=$1; shift
+  "$@" &
+  P=$!
+  I=0
+  while kill -0 "$P" 2>/dev/null; do
+    if [ $I -ge "$T" ]; then
+      kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null
+      log "timeout after ${T}s: $*"; return 124
+    fi
+    sleep 1; I=$((I + 1))
+  done
+  wait "$P"
+}
+
+wifi_on()  { tmo 15 lipc-set-prop com.lab126.cmd wirelessEnable 1 >/dev/null 2>&1 || log "wifi_on: lipc failed or timed out"; }
+wifi_off() { tmo 15 lipc-set-prop com.lab126.cmd wirelessEnable 0 >/dev/null 2>&1 || log "wifi_off: lipc failed or timed out"; }
+
 wifi_state() {  # one-line summary for the log
-  { wpa_cli -i wlan0 status 2>/dev/null | grep -e wpa_state -e '^ssid'; iwconfig wlan0 2>/dev/null | grep -e Signal; } | tr -s ' \n' ' '
+  { tmo 5 wpa_cli -i wlan0 status 2>/dev/null | grep -e wpa_state -e '^ssid'; tmo 5 iwconfig wlan0 2>/dev/null | grep -e Signal; } | tr -s ' \n' ' '
 }
 
 wifi_up() {  # associated with an access point and has an IP address
-  wpa_cli -i wlan0 status 2>/dev/null | grep -q 'wpa_state=COMPLETED' \
-    && ifconfig wlan0 2>/dev/null | grep -q 'inet addr'
+  tmo 5 wpa_cli -i wlan0 status 2>/dev/null | grep -q 'wpa_state=COMPLETED' \
+    && tmo 5 ifconfig wlan0 2>/dev/null | grep -q 'inet addr'
 }
 
-# Radio on, then make sure it really joins a saved network (waits up to ~2 minutes,
+# Make sure the Wi-Fi really joins a saved network before syncing (waits up to ~2 minutes,
 # nudging wpa_supplicant to reconnect). Returns non-zero if it never joined.
-wifi_on() {
-  lipc-set-prop com.lab126.cmd wirelessEnable 1 >/dev/null 2>&1 || log "wifi_on: lipc failed"
+wifi_ensure() {
+  log "wifi: checking ($(wifi_state))"
   command -v wpa_cli >/dev/null 2>&1 || return 0   # no wpa_cli (not a Kindle): nothing to check
   n=0
   while [ $n -lt 40 ]; do
-    wifi_up && return 0
-    if [ $n -eq 3 ] || [ $((n % 10)) -eq 9 ]; then wpa_cli -i wlan0 reconnect >/dev/null 2>&1; fi
+    wifi_up && { log "wifi: joined ($(wifi_state))"; return 0; }
+    if [ $n -eq 3 ] || [ $((n % 10)) -eq 9 ]; then tmo 5 wpa_cli -i wlan0 reconnect >/dev/null 2>&1; fi
     sleep 3; n=$((n + 1))
   done
   log "wifi: did not join a network: $(wifi_state)"
   return 1
 }
-wifi_off() { lipc-set-prop com.lab126.cmd wirelessEnable 0 >/dev/null 2>&1 || log "wifi_off: lipc failed"; }
 
 load_state() {  # sets OFFSET START FRAMES NEXT_SYNC RETRY FULLMIN (empty if never synced)
   OFFSET=0; START=; FRAMES=; NEXT_SYNC=0; RETRY=900; FULLMIN=60
@@ -93,7 +112,9 @@ sync_frames() {
     log "no server.txt"; return 1
   fi
   say "Dashboard: connecting to Wi-Fi, please wait ($(date +%H:%M))"
+  log "sync: start"
   wifi_on
+  wifi_ensure
   B=$(battery)
   mkdir -p "$CACHE"
   rm -f /tmp/dash_manifest.txt
