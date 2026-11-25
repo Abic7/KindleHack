@@ -391,10 +391,11 @@ MARGIN_MIN = min(720, max(0, int(CFG.get("clock_margin_min", 120))))
 FULL_REFRESH_MIN = max(0, int(CFG.get("full_refresh_every_min", 60)))
 KINDLE_RETRY_MIN = max(5, int(CFG.get("kindle_retry_min", 15)))
 MAX_FRAMES = 2000
+PART_FRAMES = 40   # frames per download part (~0.7 MB): small parts survive a slow Kindle Wi-Fi
 GREY16 = [(v * 15 + 127) // 255 * 17 for v in range(256)]   # e-ink shows 16 greys
 
 _BUNDLE_LOCK = threading.Lock()
-_BUNDLE = {}   # {"id": int, "frames": int, "next_sync": int, "tar": bytes}
+_BUNDLE = {}   # {"id": int, "frames": int, "next_sync": int, "parts": [tar bytes, ...]}
 
 
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -469,27 +470,35 @@ def build_bundle(battery=None):
         n = min(MAX_FRAMES, int((nxt.timestamp() + MARGIN_MIN * 60 - start * 60) // 60) + 1)
         footer = footer_text(now, battery)
         statics = {}
-        buf = io.BytesIO()
-        with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as tar:
-            for i in range(n):
-                t = dt.datetime.fromtimestamp((start + i) * 60, TZ)
-                if t.date() not in statics:          # calendar/quote are per day
-                    base = Image.new("L", (W, H), 255)
-                    draw_static(ImageDraw.Draw(base), t, footer)
-                    statics[t.date()] = base
-                img = statics[t.date()].copy()
-                draw_clocks(ImageDraw.Draw(img), t)
-                png = io.BytesIO()
-                img.point(GREY16).save(png, "PNG")
-                data = png.getvalue()
-                info = tarfile.TarInfo(f"f{i:04d}.png")
-                info.size, info.mtime, info.mode = len(data), int(t0), 0o644
-                tar.addfile(info, io.BytesIO(data))
+        parts = []
+        buf = tar = None
+        for i in range(n):
+            if i % PART_FRAMES == 0:
+                if tar:
+                    tar.close()
+                    parts.append(buf.getvalue())
+                buf = io.BytesIO()
+                tar = tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT)
+            t = dt.datetime.fromtimestamp((start + i) * 60, TZ)
+            if t.date() not in statics:          # calendar/quote are per day
+                base = Image.new("L", (W, H), 255)
+                draw_static(ImageDraw.Draw(base), t, footer)
+                statics[t.date()] = base
+            img = statics[t.date()].copy()
+            draw_clocks(ImageDraw.Draw(img), t)
+            png = io.BytesIO()
+            img.point(GREY16).save(png, "PNG")
+            data = png.getvalue()
+            info = tarfile.TarInfo(f"f{i:04d}.png")
+            info.size, info.mtime, info.mode = len(data), int(t0), 0o644
+            tar.addfile(info, io.BytesIO(data))
+        tar.close()
+        parts.append(buf.getvalue())
         quiet = [(int(a.timestamp()), int(b.timestamp())) for a, b in wifi_off_windows(now) if b > now]
         _BUNDLE.clear()
         _BUNDLE.update(id=start, battery=battery, frames=n, next_sync=int(nxt.timestamp()),
-                       quiet=quiet, tar=buf.getvalue())
-        print(now.strftime("%H:%M:%S"), f"[kindle] built {n} frames ({len(_BUNDLE['tar']) // 1024} KB) "
+                       quiet=quiet, parts=parts)
+        print(now.strftime("%H:%M:%S"), f"[kindle] built {n} frames in {len(parts)} parts ({sum(map(len, parts)) // 1024} KB) "
               f"in {time.time() - t0:.1f}s, next sync {nxt.strftime('%a %H:%M')}", flush=True)
         return dict(_BUNDLE)
 
@@ -506,7 +515,7 @@ def manifest_text(b):
         ("retry_sec", KINDLE_RETRY_MIN * 60),
         ("full_refresh_min", FULL_REFRESH_MIN),
         ("after_wifi_sec", AFTER_WIFI_MIN * 60),
-    ] + [("quiet", f"{a}-{c}") for a, c in b["quiet"]]   # Wi-Fi off: don't retry in these
+    ] + [("part", f"{k}-{len(t)}") for k, t in enumerate(b["parts"])] + [("quiet", f"{a}-{c}") for a, c in b["quiet"]]   # Wi-Fi off: don't retry in these
     ).encode("ascii")
 
 
@@ -525,7 +534,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     Unsupported methods (POST, PUT, ...) get 501 from BaseHTTPRequestHandler."""
     server_version = "dash"
     sys_version = ""
-    timeout = 10  # seconds; drops slow or idle clients so they can't tie up threads
+    timeout = 60  # seconds; drops idle clients, but is long enough for the Kindle's slow Wi-Fi
 
     def _reply(self, ctype, data, body_wanted):
         self.send_response(200)
@@ -561,10 +570,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/kindle/frames.tar":
             with _BUNDLE_LOCK:
                 b = dict(_BUNDLE)
-            if not b or _int_param(q, "id", 0, 10**12) != b["id"]:
-                self.send_error(409, "Stale id: fetch the manifest again")
+            k = _int_param(q, "p", 0, 10**6)
+            if not b or _int_param(q, "id", 0, 10**12) != b["id"] or k is None or k >= len(b["parts"]):
+                self.send_error(409, "Stale id or bad part: fetch the manifest again")
                 return
-            self._reply("application/x-tar", b["tar"], body_wanted)
+            self._reply("application/x-tar", b["parts"][k], body_wanted)
         else:
             self.send_error(404)
 

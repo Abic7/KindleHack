@@ -90,18 +90,29 @@ sync_frames() {
   if [ -z "$ID" ] || [ -z "$SE" ] || [ -z "$ST" ] || [ -z "$FR" ] || [ -z "$NS" ]; then
     log "sync: bad manifest"; [ "$1" = keep_wifi ] || wifi_off; return 1
   fi
-  rm -f "$CACHE/frames.tar"
-  if ! wget -q -O "$CACHE/frames.tar" "$BASE/kindle/frames.tar?id=$ID" 2>/dev/null; then
-    log "sync: frames download failed"; rm -f "$CACHE/frames.tar"
-    [ "$1" = keep_wifi ] || wifi_off; return 1
-  fi
-  [ "$1" = keep_wifi ] || wifi_off   # done with the network: radio off before unpacking
+  # Download in small parts (each size-checked, retried 3 times): one big file
+  # is easily cut short by the Kindle's slow Wi-Fi.
   rm -rf "$CACHE/frames.new"; mkdir -p "$CACHE/frames.new"
-  if ! tar -xf "$CACHE/frames.tar" -C "$CACHE/frames.new" 2>>"$LOG" \
-     || [ ! -s "$CACHE/frames.new/f0000.png" ]; then
-    log "sync: unpack failed"; rm -f "$CACHE/frames.tar"; return 1
-  fi
-  rm -f "$CACHE/frames.tar"
+  PARTS=$(sed -n 's/^part=\([0-9][0-9]*\)-\([0-9][0-9]*\)$/\1-\2/p' "$M")
+  [ -n "$PARTS" ] || { log "sync: manifest lists no parts"; [ "$1" = keep_wifi ] || wifi_off; return 1; }
+  say "Dashboard: downloading, please wait ($(date +%H:%M))"
+  for PT in $PARTS; do
+    K=${PT%-*}; SZ=${PT#*-}; got=0; tries=0
+    while [ $tries -lt 3 ]; do
+      rm -f "$CACHE/part.tar"
+      if wget -q -O "$CACHE/part.tar" "$BASE/kindle/frames.tar?id=$ID&p=$K" 2>/dev/null \
+         && [ "$(wc -c < "$CACHE/part.tar")" -eq "$SZ" ] \
+         && tar -xf "$CACHE/part.tar" -C "$CACHE/frames.new" 2>>"$LOG"; then got=1; break; fi
+      tries=$((tries + 1)); sleep 2
+    done
+    rm -f "$CACHE/part.tar"
+    if [ $got -ne 1 ]; then
+      log "sync: part $K failed"; rm -rf "$CACHE/frames.new"
+      [ "$1" = keep_wifi ] || wifi_off; return 1
+    fi
+  done
+  [ "$1" = keep_wifi ] || wifi_off   # done with the network: radio off
+  [ -s "$CACHE/frames.new/f0000.png" ] || { log "sync: no first frame"; return 1; }
   rm -rf "$CACHE/frames"; mv "$CACHE/frames.new" "$CACHE/frames"
   {
     echo "start=$ST"; echo "frames=$FR"; echo "next_sync=$NS"

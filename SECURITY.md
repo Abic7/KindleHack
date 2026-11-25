@@ -12,7 +12,7 @@ This is a small home project. Here is what it exposes and how to keep it tidy.
 
 ## The HTTP server
 
-- It serves only generated content: the rendered PNG at `/dash.png` or `/` (GET and HEAD), and the Kindle sync files `/kindle/manifest.txt` (GET) and `/kindle/frames.tar?id=N`. The only request values used are two integers (`batt`, `id`), range-checked. It never reads files named by the request and has no directory listing. Other paths return `404`, other methods `501`, and requests before the first render `503`. Idle connections are dropped after 10 seconds, and request lines are escaped before logging.
+- It serves only generated content: the rendered PNG at `/dash.png` or `/` (GET and HEAD), and the Kindle sync files `/kindle/manifest.txt` (GET) and `/kindle/frames.tar?id=N&p=K` (one small part per request). The only request values used are three integers (`batt`, `id`, `p`), range-checked. It never reads files named by the request and has no directory listing. Other paths return `404`, other methods `501`, and requests before the first render `503`. Idle connections are dropped after 60 seconds, and request lines are escaped before logging.
 - It has **no authentication** and uses **plain HTTP**, because the Kindle 4's 2011 software can't do modern TLS. Anyone on the same network can view the image, which shows today's event titles.
   - Don't port-forward it to the internet.
   - If guests use your Wi-Fi, put them on a guest network with client isolation, or set `bind` in `config.json` to a specific interface address.
