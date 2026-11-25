@@ -33,7 +33,29 @@ num() {  # read a digits-only value from a key=value file; never executes the fi
 
 battery() { gasgauge-info -c 2>/dev/null | tr -dc '0-9'; }
 
-wifi_on()  { lipc-set-prop com.lab126.cmd wirelessEnable 1 >/dev/null 2>&1 || log "wifi_on: lipc failed"; }
+wifi_state() {  # one-line summary for the log
+  { wpa_cli -i wlan0 status 2>/dev/null | grep -e wpa_state -e '^ssid'; iwconfig wlan0 2>/dev/null | grep -e Signal; } | tr -s ' \n' ' '
+}
+
+wifi_up() {  # associated with an access point and has an IP address
+  wpa_cli -i wlan0 status 2>/dev/null | grep -q 'wpa_state=COMPLETED' \
+    && ifconfig wlan0 2>/dev/null | grep -q 'inet addr'
+}
+
+# Radio on, then make sure it really joins a saved network (waits up to ~2 minutes,
+# nudging wpa_supplicant to reconnect). Returns non-zero if it never joined.
+wifi_on() {
+  lipc-set-prop com.lab126.cmd wirelessEnable 1 >/dev/null 2>&1 || log "wifi_on: lipc failed"
+  command -v wpa_cli >/dev/null 2>&1 || return 0   # no wpa_cli (not a Kindle): nothing to check
+  n=0
+  while [ $n -lt 40 ]; do
+    wifi_up && return 0
+    if [ $n -eq 3 ] || [ $((n % 10)) -eq 9 ]; then wpa_cli -i wlan0 reconnect >/dev/null 2>&1; fi
+    sleep 3; n=$((n + 1))
+  done
+  log "wifi: did not join a network: $(wifi_state)"
+  return 1
+}
 wifi_off() { lipc-set-prop com.lab126.cmd wirelessEnable 0 >/dev/null 2>&1 || log "wifi_off: lipc failed"; }
 
 load_state() {  # sets OFFSET START FRAMES NEXT_SYNC RETRY FULLMIN (empty if never synced)
@@ -82,7 +104,7 @@ sync_frames() {
   done
   T_LOCAL=$(date +%s)
   if [ $ok -ne 1 ]; then
-    log "sync: can't reach $BASE"; [ "$1" = keep_wifi ] || wifi_off; return 1
+    log "sync: cannot reach $BASE ($(wifi_state))"; [ "$1" = keep_wifi ] || wifi_off; return 1
   fi
   M=/tmp/dash_manifest.txt
   ID=$(num id $M); SE=$(num server_epoch $M); ST=$(num start_minute $M); FR=$(num frames $M)
