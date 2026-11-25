@@ -583,6 +583,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send_error(503, "Not rendered yet")
                 return
             self._reply("image/png", data, body_wanted)
+        elif path == "/kindle/ping":
+            # tiny answer the Kindle uses to find this server if its address changes
+            self._reply("text/plain; charset=us-ascii", b"kindle-dashboard\n", body_wanted)
         elif path == "/kindle/manifest.txt":
             if not body_wanted:
                 self.send_error(405)   # building frames is work: GET only

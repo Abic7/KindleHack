@@ -114,6 +114,7 @@ On every platform, open the printed URL (`http://<machine-ip>:8765/dash.png`) in
 1. Plug the Kindle into a computer.
 2. Copy `kindle-extension/dashboard` into the Kindle's `extensions` folder, giving `extensions/dashboard/...`.
 3. In that folder, copy `server.example.txt` to `server.txt` and replace the address with the URL the renderer printed.
+   If the renderer's address later changes (a new DHCP lease), the Kindle looks for it on its own network and updates `server.txt` itself. Reserving a fixed address for the renderer in your router is still the more reliable fix.
 4. Eject and unplug. Turn Wi-Fi on and join your 2.4 GHz network.
 5. Open **KUAL → Dashboard → Start dashboard**.
 

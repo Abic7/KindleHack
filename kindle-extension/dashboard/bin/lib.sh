@@ -47,6 +47,44 @@ tmo() {
   return $R
 }
 
+# If the server's address changed (the tablet got a new DHCP address), find it again:
+# ask every address on the Kindle's own /24 for /kindle/ping, 24 at a time, 3 s each.
+probe_host() {  # $1 ip  $2 port  $3 output file; no logging
+  wget -q -O "$3" "http://$1:$2/kindle/ping" 2>/dev/null &
+  p=$!
+  ( sleep 3; kill "$p" 2>/dev/null ) &
+  w=$!
+  wait "$p"; kill "$w" 2>/dev/null
+}
+
+discover_server() {  # on success sets BASE and rewrites server.txt
+  MY=$(tmo 5 ifconfig wlan0 2>/dev/null | sed -n 's/.*inet addr:\([0-9]\{1,3\}\.[0-9]\{1,3\}\.[0-9]\{1,3\}\)\.[0-9]\{1,3\}.*/\1/p' | head -n 1)
+  PORT=${BASE##*:}
+  case $PORT in ''|*[!0-9]*) return 1 ;; esac
+  [ -n "$MY" ] || return 1
+  log "discover: server not at $BASE, looking on $MY.0/24"
+  say "Dashboard: looking for the server ($(date +%H:%M))"
+  PD=/tmp/dash_probe; rm -rf "$PD"; mkdir -p "$PD"
+  a=1; HIT=
+  while [ $a -le 254 ] && [ -z "$HIT" ]; do
+    n=0
+    while [ $n -lt 24 ] && [ $a -le 254 ]; do
+      probe_host "$MY.$a" "$PORT" "$PD/$a" &
+      a=$((a + 1)); n=$((n + 1))
+    done
+    wait
+    HIT=$(grep -l '^kindle-dashboard$' "$PD"/* 2>/dev/null | head -n 1)
+  done
+  [ -n "$HIT" ] || { log "discover: no server found"; rm -rf "$PD"; return 1; }
+  NEWBASE="http://$MY.${HIT##*/}:$PORT"
+  rm -rf "$PD"
+  echo "$NEWBASE" > "$DIR/server.txt.new" && mv "$DIR/server.txt.new" "$DIR/server.txt" \
+    || log "discover: could not save server.txt"
+  BASE=$NEWBASE
+  log "discover: found server at $BASE"
+  return 0
+}
+
 wifi_on()  { tmo 15 lipc-set-prop com.lab126.cmd wirelessEnable 1 >/dev/null 2>&1 || log "wifi_on: lipc failed or timed out"; }
 wifi_off() { tmo 15 lipc-set-prop com.lab126.cmd wirelessEnable 0 >/dev/null 2>&1 || log "wifi_off: lipc failed or timed out"; }
 
@@ -115,10 +153,12 @@ sync_frames() {
   B=$(battery)
   mkdir -p "$CACHE"
   rm -f /tmp/dash_manifest.txt
-  ok=0; i=0
+  ok=0; i=0; disc=0
   while [ $i -lt 20 ]; do  # Wi-Fi takes a while to reconnect: try for about a minute
     if tmo 30 wget -q -O /tmp/dash_manifest.txt "$BASE/kindle/manifest.txt?batt=$B" 2>/dev/null \
        && [ -s /tmp/dash_manifest.txt ]; then ok=1; break; fi
+    # after a few misses, look for the server on the network (once per sync)
+    if [ $i -eq 4 ] && [ $disc -eq 0 ]; then disc=1; discover_server; fi
     sleep 3; i=$((i + 1))
   done
   T_LOCAL=$(date +%s)
