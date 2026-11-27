@@ -141,6 +141,17 @@ The extension writes a log to `extensions/dashboard/dashboard.log`, which you ca
 | `timezone` | `Australia/Melbourne` | Time zone for "today" and the *Updated* footer. Daylight saving follows the IANA database automatically |
 | `clock_format` | `12h` | `12h` shows 1:19 PM; set `24h` for 13:19 |
 | `cities` | Melbourne, Delhi | Exactly two `{name, lat, lon, tz}` entries; shown left and right |
+| `show_clock` | `true` | Big clock for each city. Set `false` if you already have a clock; the Kindle then wakes every `frame_step_min` instead of every minute, which saves a lot of battery |
+| `show_date` | `false` | Big date in place of the clock (only used when `show_clock` is `false`) |
+| `weather_style` | `strip` | With the clock and date off: `strip` shows current conditions plus a 3-day chart (icons, highs and lows, rain chance inside the cloud). `text` keeps the older text-only look |
+| `forecast_days` | `3` | Days of forecast in the text layouts (the clock layout has room for 2) |
+| `frame_step_min` | `1` with clock, `30` without | Minutes between frames. Must divide 60 |
+| `crisp_text` | `true` | Draw small text without anti-aliasing so it stays sharp on e-ink |
+| `aqi_city` | second city | City that gets an air-quality line (US AQI, from Open-Meteo, no key). `""` turns it off |
+| `pollen_source` | `""` | `google` (Google Pollen API, needs `pollen_api_key`), `melbournepollen` (reads today's grass level from the Melbourne Pollen website, see the note below), or `""` for off (or Google if a key is set) |
+| `pollen_api_key` | `""` | Google Maps Pollen API key. Needs a billing-enabled Google Cloud project; set a quota cap |
+| `pollen_city` | first city | Which city the pollen line is shown under |
+| `pollen_refresh_min` | same as `weather_refresh_min` | Pollen and air quality are refreshed whenever that city's weather is |
 | `ics_url` | `""` | Secret iCal URL. Empty = calendar section shows a setup hint |
 | `split_prefix` | `T:` | Events whose title starts with this (case-insensitive) go in the second column, prefix removed |
 | `split_label` | `TO DO` | Heading of the second column |
@@ -157,7 +168,11 @@ The extension writes a log to `extensions/dashboard/dashboard.log`, which you ca
 | `bind` | `0.0.0.0` | Address the server listens on. `0.0.0.0` = all interfaces (the Kindle needs LAN access) |
 | `port` | `8765` | HTTP port |
 
-If a download fails, the last good data stays on screen, the footer adds "offline: showing saved data", and the renderer waits `retry_after_failure_min` before trying again. Each column shows up to 5 events, plus "+N more".
+If a download fails, the last good data stays on screen, the footer adds "offline: showing saved data", and the renderer waits `retry_after_failure_min` before trying again. Each column shows as many events as fit (5 in the clock layouts, 8 in the strip layout), plus "+N more".
+
+**Pollen:** Google's Pollen API covers Australia (not India) and needs billing enabled. The `melbournepollen` option fetches the public Melbourne Pollen home page about every 3 hours and shows today's grass level. That site's terms restrict reproducing its information without written permission, so only turn it on if you have asked AirHealth / Melbourne Pollen and they are happy with your use. It is off by default, and it stops showing if the page layout changes.
+
+**Kindle battery:** put a number in `extensions/dashboard/tick.txt` on the Kindle (it must divide 60, e.g. `5`) to wake less often when the clock is on. With `show_clock` off the server's `frame_step_min` is used instead.
 
 **Google Calendar's secret iCal URL:** go to *Settings → Settings for my calendars → (your calendar) → Integrate calendar → Secret address in iCal format*. Google refreshes this feed on its own schedule, so new events can take a few hours to appear. Some Google Workspace admins disable the secret address.
 
@@ -185,7 +200,7 @@ If a download fails, the last good data stays on screen, the footer adds "offlin
 ## Credits
 
 - Kindle jailbreak and KUAL tooling: the [KindleModding](https://kindlemodding.org/) project and MobileRead community developers.
-- Weather data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Its free API is for non-commercial use.
+- Weather and air-quality data: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0; air quality from CAMS). Its free API is for non-commercial use.
 - Fonts: [DejaVu](https://dejavu-fonts.github.io/). See `renderer/fonts/LICENSE-DejaVu.txt`.
 - Built with help from [Claude](https://claude.ai).
 

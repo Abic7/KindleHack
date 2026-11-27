@@ -1,10 +1,19 @@
 {
   "timezone": "Australia/Melbourne",
   "clock_format": "12h",
+  "show_clock": true,
+  "show_date": false,
+  "forecast_days": 3,
+  "weather_style": "strip",
+  "crisp_text": true,
+  "aqi_city": "Delhi",
   "cities": [
     {"name": "Melbourne", "lat": -37.8136, "lon": 144.9631, "tz": "Australia/Melbourne"},
     {"name": "Delhi", "lat": 28.6139, "lon": 77.2090, "tz": "Asia/Kolkata"}
   ],
+  "pollen_source": "",
+  "pollen_api_key": "",
+  "pollen_city": "Melbourne",
   "ics_url": "",
   "split_prefix": "T:",
   "split_label": "TO DO",
