@@ -12,6 +12,12 @@ sleep 4
 # hidebar.txt = 0 keeps the UI running: no suspend, so the battery lasts much less.
 HIDE=$(head -n 1 "$DIR/hidebar.txt" 2>/dev/null | tr -d '\r\n ')
 SUSPEND=0; SUSFAIL=0
+# tick.txt = minutes between clock updates (1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30 or 60).
+# Fewer updates = less time awake = a much longer battery life. Anything else means 1.
+TICK=$(head -n 1 "$DIR/tick.txt" 2>/dev/null | tr -cd '0-9')
+case "$TICK" in ""|0|*[!0-9]*) TICK=1 ;; esac
+[ $((60 % TICK)) -eq 0 ] 2>/dev/null || TICK=1
+log "clock updates every $TICK min"
 if [ "$HIDE" != "0" ]; then
   log "stopping framework (hides status bar, allows suspend)"
   /etc/init.d/framework stop >/dev/null 2>&1
@@ -39,7 +45,10 @@ fi
 
 # Sleep until the next minute (plus 1 s). Suspends to RAM when possible.
 sleep_to_next_minute() {
-  SECS=$(( 61 - $(now) % 60 ))
+  # wake at the next multiple of TICK minutes (TICK=1: every minute), 1 s past the minute
+  # (never more often than the frames change: STEP minutes apart)
+  T=$TICK; [ "${STEP:-1}" -gt "$T" ] && T=$STEP
+  NOW=$(now); SECS=$(( ( NOW / 60 / T + 1 ) * T * 60 + 1 - NOW ))
   if [ "$SUSPEND" = 1 ]; then
     T0=$(date +%s)
     # Arm the RTC alarm (clear any old one first) and never suspend without one armed
@@ -48,7 +57,7 @@ sleep_to_next_minute() {
     ARMED=$(cat "$RTC" 2>/dev/null)
     if [ -z "$ARMED" ] || [ "$ARMED" = "0" ]; then
       log "RTC alarm didn't arm: staying awake instead"; SUSPEND=0; sleep "$SECS"
-    elif echo mem > /sys/power/state 2>/dev/null; then
+    elif SUSERR=$( { echo mem > /sys/power/state; } 2>&1 ); then   # exit status only; the text is for the log
       SLEPT=$(( $(date +%s) - T0 ))
       SUSFAIL=0
       if [ $SLEPT -lt $((SECS - 5)) ]; then   # woken early: someone pressed Power
@@ -60,7 +69,7 @@ sleep_to_next_minute() {
       fi
     else
       # one failed suspend (busy, USB) is normal: just wait this minute out; give up after 3 in a row
-      SUSFAIL=$((SUSFAIL + 1)); log "suspend failed ($SUSFAIL)"
+      SUSFAIL=$((SUSFAIL + 1)); log "suspend failed ($SUSFAIL): $(echo "$SUSERR" | tr '\n' ' ' | cut -c1-120)"
       if [ $SUSFAIL -ge 3 ]; then log "suspend keeps failing: staying awake"; SUSPEND=0; fi
       sleep "$SECS"
     fi
@@ -77,10 +86,14 @@ while true; do
   trim_log
   if [ -f /tmp/dashboard.syncnow ] || [ "$(now)" -ge "${NEXT_SYNC:-0}" ]; then
     rm -f /tmp/dashboard.syncnow
-    if ! sync_frames radio_off; then
-      # Keep ticking on the frames we have; try again in RETRY seconds,
-      # or once the home Wi-Fi is back if it's switched off by then
-      NEXT_SYNC=$(after_wifi_off $(( $(now) + ${RETRY:-900} )))
+    if sync_frames radio_off; then
+      SYNCFAILS=0
+    else
+      # Keep ticking on the frames we have. Wait longer after each failure in a row
+      # (each try keeps the Wi-Fi radio on for minutes), or until the home Wi-Fi is back.
+      SYNCFAILS=$(( ${SYNCFAILS:-0} + 1 ))
+      if [ $SYNCFAILS -ge 4 ]; then MULT=4; elif [ $SYNCFAILS -ge 2 ]; then MULT=2; else MULT=1; fi
+      NEXT_SYNC=$(after_wifi_off $(( $(now) + ${RETRY:-900} * MULT )))
       log "next sync attempt in $(( (NEXT_SYNC - $(now)) / 60 )) min"
       [ -n "$START" ] || say "Dashboard: cannot reach the server ($(date +%H:%M)), retrying"
     fi

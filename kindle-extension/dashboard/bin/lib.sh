@@ -119,7 +119,8 @@ wifi_ensure() {
   while [ "$(date +%s)" -lt "$END" ]; do
     # the chip's power saving makes it miss the router's beacons and drop off: keep it off while we sync
     tmo 5 iwconfig wlan0 power off >/dev/null 2>&1
-    wifi_up && { log "wifi: joined ($(wifi_state))"; return 0; }
+    # power saving can come back when the link comes up: switch it off again before downloading
+    wifi_up && { tmo 5 iwconfig wlan0 power off >/dev/null 2>&1; log "wifi: joined ($(wifi_state))"; return 0; }
     # not joined yet: ask the Kindle to connect (step 2), enable the saved networks (step 5), then keep asking
     if [ $n -eq 2 ]; then log "wifi: asking the Kindle to connect"; wifi_ask
     elif [ $n -eq 5 ]; then log "wifi: enabling saved networks"; wifi_enable_all
@@ -127,16 +128,20 @@ wifi_ensure() {
     sleep 3; n=$((n + 1))
   done
   log "wifi: did not join a network: $(wifi_state) networks: $(tmo 5 wpa_cli -i wlan0 list_networks 2>/dev/null | tr '\n\t' ';;')"
+  log "wifi: in range: $(tmo 5 wpa_cli -i wlan0 scan_results 2>/dev/null | sed -n '2,9p' | cut -f3,5 | tr '\n\t' ';,')"
   return 1
 }
 
 load_state() {  # sets OFFSET START FRAMES NEXT_SYNC RETRY FULLMIN (empty if never synced)
-  OFFSET=0; START=; FRAMES=; NEXT_SYNC=0; RETRY=900; FULLMIN=60
+  OFFSET=0; START=; FRAMES=; NEXT_SYNC=0; RETRY=900; FULLMIN=60; STEP=1
   [ -f "$STATE" ] || return 1
   START=$(num start "$STATE"); FRAMES=$(num frames "$STATE"); NEXT_SYNC=$(num next_sync "$STATE")
   RETRY=$(num retry "$STATE"); FULLMIN=$(num fullmin "$STATE"); AFTERWIFI=$(num afterwifi "$STATE")
   OFFSET=$(sed -n 's/^offset=\(-\{0,1\}[0-9]\{1,10\}\)$/\1/p' "$STATE" | head -n 1)
   [ -n "$OFFSET" ] || OFFSET=0
+  STEP=$(num step "$STATE")   # minutes between frames (the server sends fewer frames when it draws no clock)
+  case "$STEP" in ""|0) STEP=1 ;; esac
+  [ "$STEP" -le 60 ] && [ $((60 % STEP)) -eq 0 ] || STEP=1
   [ -n "$RETRY" ] || RETRY=900
   [ -n "$FULLMIN" ] || FULLMIN=60
   [ -n "$START" ] && [ -n "$FRAMES" ] && [ -n "$NEXT_SYNC" ]
@@ -187,6 +192,8 @@ sync_frames() {
   M=/tmp/dash_manifest.txt
   ID=$(num id $M); SE=$(num server_epoch $M); ST=$(num start_minute $M); FR=$(num frames $M)
   NS=$(num next_sync $M); RT=$(num retry_sec $M); FM=$(num full_refresh_min $M); AW=$(num after_wifi_sec $M)
+  SP=$(num frame_step $M); case "$SP" in ""|0) SP=1 ;; esac
+  { [ "$SP" -le 60 ] && [ $((60 % SP)) -eq 0 ]; } || SP=1
   if [ -z "$ID" ] || [ -z "$SE" ] || [ -z "$ST" ] || [ -z "$FR" ] || [ -z "$NS" ]; then
     log "sync: bad manifest"; [ "$1" = keep_wifi ] || wifi_off; return 1
   fi
@@ -196,31 +203,36 @@ sync_frames() {
   fi
   [ "$NS" -lt $((SE + 300)) ] && NS=$((SE + 300))
   [ "$NS" -gt $((SE + 90000)) ] && NS=$((SE + 90000))
-  # Download in small parts (each size-checked, retried 3 times): one big file
+  # Download in small parts (each size-checked, retried 4 times): one big file
   # is easily cut short by the Kindle's slow Wi-Fi.
   rm -rf "$CACHE/frames.new"; mkdir -p "$CACHE/frames.new"
   PARTS=$(sed -n 's/^part=\([0-9]\{1,6\}\)-\([0-9]\{1,9\}\)$/\1-\2/p' "$M")
   [ -n "$PARTS" ] || { log "sync: manifest lists no parts"; rm -rf "$CACHE/frames.new"; [ "$1" = keep_wifi ] || wifi_off; return 1; }
   say "Dashboard: downloading, please wait ($(date +%H:%M))"
   for PT in $PARTS; do
-    K=${PT%-*}; SZ=${PT#*-}; got=0; tries=0
-    while [ $tries -lt 3 ]; do
-      rm -f "$CACHE/part.tar"
-      if tmo 90 wget -q -O "$CACHE/part.tar" "$BASE/kindle/frames.tar?id=$ID&p=$K" 2>/dev/null \
-         && [ "$(wc -c < "$CACHE/part.tar")" -eq "$SZ" ] \
-         && tar -xf "$CACHE/part.tar" -C "$CACHE/frames.new" 2>>"$LOG"; then got=1; break; fi
-      tries=$((tries + 1)); sleep 2
+    K=${PT%-*}; SZ=${PT#*-}; got=0; tries=0; WHY=
+    while [ $tries -lt 4 ]; do
+      rm -f "$CACHE/part.tar" "$CACHE/part.err"
+      if tmo 90 wget -q -O "$CACHE/part.tar" "$BASE/kindle/frames.tar?id=$ID&p=$K" 2>"$CACHE/part.err"; then
+        GOT=$(wc -c < "$CACHE/part.tar" 2>/dev/null)
+        if [ "${GOT:-0}" -ne "$SZ" ]; then WHY="got ${GOT:-0} of $SZ bytes"
+        elif tar -xf "$CACHE/part.tar" -C "$CACHE/frames.new" 2>>"$LOG"; then got=1; break
+        else WHY="could not unpack"; fi
+      else
+        R=$?; WHY="download error (exit $R): $(head -n 1 "$CACHE/part.err" 2>/dev/null | cut -c1-90)"
+      fi
+      tries=$((tries + 1)); sleep 4
     done
-    rm -f "$CACHE/part.tar"
+    rm -f "$CACHE/part.tar" "$CACHE/part.err"
     if [ $got -ne 1 ]; then
-      log "sync: part $K failed"; rm -rf "$CACHE/frames.new"
+      log "sync: part $K failed after $tries tries ($WHY; $(wifi_state))"; rm -rf "$CACHE/frames.new"
       [ "$1" = keep_wifi ] || wifi_off; return 1
     fi
   done
   [ "$1" = keep_wifi ] || wifi_off   # done with the network: radio off
   [ -s "$CACHE/frames.new/f0000.png" ] || { log "sync: no first frame"; rm -rf "$CACHE/frames.new"; return 1; }
   {
-    echo "start=$ST"; echo "frames=$FR"; echo "next_sync=$NS"
+    echo "start=$ST"; echo "frames=$FR"; echo "step=$SP"; echo "next_sync=$NS"
     echo "offset=$((SE - T_LOCAL))"; echo "retry=${RT:-900}"; echo "fullmin=${FM:-60}"; echo "afterwifi=${AW:-1800}"
     grep '^quiet=[0-9]\{1,10\}-[0-9]\{1,10\}$' "$M" || true   # no wifi_off rules is fine
   } > "$CACHE/frames.new/state.txt" || { log "sync: cannot write state"; rm -rf "$CACHE/frames.new"; return 1; }
@@ -239,7 +251,7 @@ sync_frames() {
 # which only changes the pixels that differ (the clock digits).
 draw_now() {
   [ -n "$START" ] || return 1
-  N=$(now); IDX=$(( N / 60 - START ))
+  N=$(now); IDX=$(( (N / 60 - START) / STEP ))
   [ $IDX -lt 0 ] && IDX=0
   if [ $IDX -ge "$FRAMES" ]; then IDX=$((FRAMES - 1)); STALE_CLOCK=1; else STALE_CLOCK=0; fi
   F=$(printf '%s/frames/f%04d.png' "$CACHE" "$IDX")
